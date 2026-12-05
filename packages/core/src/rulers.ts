@@ -1,7 +1,9 @@
 import { type Layer, scaleOf } from './layer';
 
-/** Numbers outside the frame (cm) and ticks under it. */
-export const rulersLayer: Layer = {
+export interface RulersOptions { unit: 'cm' | 'in' }
+
+/** Numbers outside the frame and ticks under it. The unit is written in the top-left corner. */
+export const rulersLayer = (o: RulersOptions): Layer => ({
   id: 'rulers',
   render(ctx, l, t) {
     const s = scaleOf(l);
@@ -22,10 +24,13 @@ export const rulersLayer: Layer = {
       const len = Math.round((major ? 20 : 10) * s);
       ctx.fillRect(x - Math.floor(tickW / 2), Math.round(bottomY + 14 * s), tickW, len);
     }
+    ctx.font = `500 ${11 * s}px Inter`;
+    ctx.fillText(o.unit, left - 28 * s, top - 26 * s);
+    ctx.font = `500 ${14 * s}px Inter`;
     for (let j = 0; j <= rows; j++) {
       const y = bottomY - j * cell + 5 * s;
       ctx.fillText(String(j), left - 28 * s, y);
       ctx.fillText(String(j), left + w + 28 * s, y);
     }
   },
-};
+});

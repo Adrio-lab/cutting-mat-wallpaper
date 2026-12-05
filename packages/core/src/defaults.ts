@@ -11,6 +11,7 @@ export interface Content {
   caption: string[];
   label: string[];
   showLogo: boolean;
+  unit: 'cm' | 'in';
 }
 
 export const DEFAULT_CONTENT: Content = {
@@ -24,13 +25,14 @@ export const DEFAULT_CONTENT: Content = {
   ],
   label: ['CUTTING MAT WALLPAPER PACK V2', '16 X 9 ASPECT RATIO - 2026'],
   showLogo: true,
+  unit: 'cm',
 };
 
 /** Order matters: later layers draw on top of earlier ones. */
 export function createLayers(c: Content = DEFAULT_CONTENT): Layer[] {
   return [
     backgroundLayer,
-    rulersLayer,
+    rulersLayer({ unit: c.unit }),
     gridLayer,
     anglesLayer,
     titleLayer({ lines: c.title, showLogo: c.showLogo }),

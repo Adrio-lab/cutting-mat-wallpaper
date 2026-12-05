@@ -39,18 +39,26 @@ export function captionLayer(o: CaptionOptions): Layer {
         const w = ln.split(' ');
         return sum(widths(20, w)) + (w.length - 1) * space;
       });
-      const size = (20 * inner) / Math.max(...natural);
-      // 2) place each word so the line is exactly as wide as the box
+      const H = z.h - 2 * m;
+      const n = Math.max(1, o.lines.length);
+      ctx.font = '400 100px Inter';
+      const capR = ctx.measureText('H').actualBoundingBoxAscent / 100;
+      const byWidth = (20 * inner) / Math.max(1, ...natural);
+      const byHeight = H / (capR + (n - 1) * 1.0);
+      const size = Math.min(byWidth, byHeight);
+      // justify only when the width decides the size; otherwise short lines would get huge gaps
+      const justify = byWidth <= byHeight;
       ctx.font = `400 ${size}px Inter`;
-      const cap = ctx.measureText('H').actualBoundingBoxAscent;
-      const n = o.lines.length;
-      const lead = n > 1 ? (z.h - 2 * m - cap) / (n - 1) : 0;
+      const cap = capR * size;
+      const lead = n > 1 ? Math.min((H - cap) / (n - 1), 1.6 * size) : 0;
+      const top = z.y + m + (H - (cap + (n - 1) * lead)) / 2;
       o.lines.forEach((ln, i) => {
         const words = ln.split(' ');
         const ww = widths(size, words);
-        const gap = words.length > 1 ? Math.max(0, (inner - sum(ww)) / (words.length - 1)) : 0;
+        const gap = justify && words.length > 1 ? Math.max(0, (inner - sum(ww)) / (words.length - 1)) : space * (size / 20);
         let x = z.x + m;
-        const y = Math.round(z.y + m + cap + i * lead);
+        const y = Math.round(top + cap + i * lead);
+        ctx.font = `400 ${size}px Inter`;
         words.forEach((w, j) => {
           ctx.fillText(w, x, y);
           x += ww[j] + gap;

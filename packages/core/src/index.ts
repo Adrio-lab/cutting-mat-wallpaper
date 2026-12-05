@@ -4,3 +4,6 @@ export * from './zones';
 export * from './layer';
 export * from './defaults';
 export * from './render';
+export * from './color';
+export * from './text';
+export * from './settings';
