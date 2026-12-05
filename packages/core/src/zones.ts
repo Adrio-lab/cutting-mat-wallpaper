@@ -1,4 +1,4 @@
-import type { Layout } from './layout';
+import type { CellRect, Layout } from './layout';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -12,6 +12,14 @@ export interface Zone {
 
 export const gridRect = (l: Layout): Rect => ({
   x: l.left, y: l.top, w: l.cols * l.cell, h: l.rows * l.cell,
+});
+
+/** Converts a box measured in cells (row 0 at the bottom) to pixels. */
+export const cellsToPx = (l: Layout, c: CellRect): Rect => ({
+  x: l.left + c.col * l.cell,
+  y: l.top + (l.rows - c.row - c.h) * l.cell,
+  w: c.w * l.cell,
+  h: c.h * l.cell,
 });
 
 /** Clips drawing to the grid area minus every zone. Edges sit on whole pixels, so nothing blurs. */

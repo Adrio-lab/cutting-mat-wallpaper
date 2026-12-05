@@ -28,7 +28,7 @@ export const gridLayer: Layer = {
     for (let i = 1; i < cols; i++)
       for (let j = 1; j < rows; j++)
         ctx.fillRect(left + i * cell - off, bottomY - j * cell - off, dot, dot);
-    for (let x = 2; x < cols; x += 5) ctx.fillRect(left + x * cell - 2, top, 4, h);
+    for (let x = l.majorCol || 5; x < cols; x += 5) ctx.fillRect(left + x * cell - 2, top, 4, h);
     for (let y = 5; y < rows; y += 5) ctx.fillRect(left, bottomY - y * cell - 2, w, 4);
     ctx.restore();
 

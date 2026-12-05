@@ -34,13 +34,13 @@ describe('settings', () => {
     expect(s.unit).toBe(DEFAULT_SETTINGS.unit);
   });
   it('label follows the format', () => {
-    expect(resolveSettings(DEFAULT_SETTINGS, 2560, 1440, 2026).content.label[1]).toBe('16 X 9 ASPECT RATIO - 2026');
+    expect(resolveSettings(DEFAULT_SETTINGS, 2026).content.label[1]).toBe('16 X 9 ASPECT RATIO - 2026');
   });
 });
 
 describe('manual foreground', () => {
   it('uses the hand-picked colour and reports its real contrast', () => {
-    const r = resolveSettings({ ...DEFAULT_SETTINGS, foreground: '#F6CDB0' }, 2560, 1440);
+    const r = resolveSettings({ ...DEFAULT_SETTINGS, foreground: '#F6CDB0' });
     expect(r.theme.foreground).toBe('#F6CDB0');
     expect(r.pick.ratio).toBeCloseTo(3.0, 1);
   });

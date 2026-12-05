@@ -1,5 +1,6 @@
 import { type ContrastLevel, contrast, type Pick, parseHex, pickForeground, toHex } from './color';
 import type { Content } from './defaults';
+import { evenSize, FORMATS, type Reserve, ratioLabel, reserveFor } from './screens';
 import { splitLines } from './text';
 import type { Theme } from './theme';
 
@@ -19,6 +20,15 @@ export interface Settings {
   labelTitle: string;
   showLogo: boolean;
   unit: Unit;
+  /** screen format id (see FORMATS) and, for the presets, the resolution as "WxH" */
+  format: string;
+  resolution: string;
+  customWidth: number;
+  customHeight: number;
+  /** system profile id (see PROFILES); the reserve fields are used only by 'custom', in pixels */
+  profile: string;
+  reserveTop: number;
+  reserveBottom: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,13 +41,37 @@ export const DEFAULT_SETTINGS: Settings = {
   labelTitle: 'Cutting mat wallpaper pack V2',
   showLogo: true,
   unit: 'cm',
+  format: '16:9',
+  resolution: '2560x1440',
+  customWidth: 2560,
+  customHeight: 1440,
+  profile: 'windows',
+  reserveTop: 0,
+  reserveBottom: 0,
 };
 
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+export interface Screen { width: number; height: number; reserve: Reserve; ratio: string }
 
-export interface Resolved { theme: Theme; content: Content; pick: Pick }
+/** Turns the saved choices into a valid size; unknown formats or sizes fall back to the first preset. */
+export function resolveScreen(s: Settings): Screen {
+  const format = FORMATS.find((f) => f.id === s.format) ?? FORMATS[0];
+  let width: number;
+  let height: number;
+  if (format.id === 'custom') {
+    width = evenSize(s.customWidth);
+    height = evenSize(s.customHeight);
+  } else {
+    const size = format.sizes.find((z) => `${z.w}x${z.h}` === s.resolution) ?? format.sizes[0];
+    width = size.w;
+    height = size.h;
+  }
+  const reserve = reserveFor(s.profile, width, height, { top: s.reserveTop, bottom: s.reserveBottom });
+  return { width, height, reserve, ratio: format.ratio || ratioLabel(width, height) };
+}
 
-export function resolveSettings(s: Settings, width: number, height: number, year = new Date().getFullYear()): Resolved {
+export interface Resolved { theme: Theme; content: Content; pick: Pick; screen: Screen }
+
+export function resolveSettings(s: Settings, year = new Date().getFullYear()): Resolved {
   const background = toHex(parseHex(s.background) ?? parseHex(DEFAULT_SETTINGS.background)!);
   const manual = parseHex(s.foreground);
   let pick = pickForeground(background, s.level);
@@ -46,15 +80,16 @@ export function resolveSettings(s: Settings, width: number, height: number, year
     const reached = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : ratio >= 3 ? 'graphic' : 'none';
     pick = { color: toHex(manual), ratio, reached, reachable: pick.reachable };
   }
-  const g = gcd(width, height);
+  const screen = resolveScreen(s);
   const title = s.title.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3);
   return {
     theme: { background, foreground: pick.color },
     pick,
+    screen,
     content: {
       title: title.length ? title : [' '],
       caption: splitLines(s.caption, 5),
-      label: [s.labelTitle.trim().toUpperCase(), `${width / g} X ${height / g} ASPECT RATIO - ${year}`],
+      label: [s.labelTitle.trim().toUpperCase(), `${screen.ratio} - ${year}`],
       showLogo: s.showLogo,
       unit: s.unit,
     },

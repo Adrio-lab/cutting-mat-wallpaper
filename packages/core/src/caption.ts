@@ -1,15 +1,14 @@
 import type { Layer } from './layer';
 import type { Layout } from './layout';
-import type { Zone } from './zones';
+import { cellsToPx, type Zone } from './zones';
 
 export interface CaptionOptions { lines: string[] }
 
-/** Caption box: 12x5 cells in the bottom-right corner. */
+/** Caption box: about 12x5 cells in the bottom-right corner (columns 37-49 at 49x25). */
 export function captionZone(l: Layout): Zone {
-  const bottomY = l.top + l.rows * l.cell;
   return {
     id: 'caption',
-    rect: { x: l.left + 37 * l.cell, y: bottomY - 5 * l.cell, w: 12 * l.cell, h: 5 * l.cell },
+    rect: cellsToPx(l, l.boxes.caption),
     inset: { l: 2, t: 2, r: 3, b: 3 },
   };
 }

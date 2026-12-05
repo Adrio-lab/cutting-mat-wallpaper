@@ -1,6 +1,7 @@
 import { createLayers } from './defaults';
 import type { Layer } from './layer';
 import { solveLayout } from './layout';
+import type { Reserve } from './screens';
 import { DEFAULT_THEME, type Theme } from './theme';
 
 export interface RenderOptions {
@@ -8,6 +9,8 @@ export interface RenderOptions {
   height: number;
   theme?: Theme;
   layers?: Layer[];
+  /** space covered by the system; default: Windows taskbar */
+  reserve?: Reserve;
 }
 
 /**
@@ -15,7 +18,7 @@ export interface RenderOptions {
  * Fonts (Inter, Newsreader) must already be loaded by the caller.
  */
 export function renderMat(canvas: HTMLCanvasElement | OffscreenCanvas, opts: RenderOptions): void {
-  const layout = solveLayout(opts.width, opts.height);
+  const layout = solveLayout(opts.width, opts.height, opts.reserve);
   canvas.width = layout.width;
   canvas.height = layout.height;
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;

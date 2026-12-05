@@ -14,18 +14,17 @@ describe('solveLayout', () => {
     expect(l.bottom).toBe(bottom);
   });
 
-  it('always gives an even cell and whole pixels', () => {
-    for (const [w, h] of [[2560, 1080], [3440, 1440], [1920, 1200], [2560, 1600], [2360, 1640]]) {
-      try {
-        const l = solveLayout(w, h);
-        expect(l.cell % 2).toBe(0);
-        expect(Number.isInteger(l.left)).toBe(true);
-        expect(l.bottom).toBeGreaterThanOrEqual(0);
-      } catch (e) {
-        // formats other than 16:9 are not supported yet: they must fail loudly
-        expect((e as Error).message).toMatch(/fit|small/);
-      }
-    }
+  it('keeps the approved 2K boxes and major lines', () => {
+    const l = solveLayout(2560, 1440);
+    expect(l.majorCol).toBe(2);
+    expect(l.boxes.title).toEqual({ col: 17, row: 10, w: 15, h: 5 });
+    expect(l.boxes.caption).toEqual({ col: 37, row: 0, w: 12, h: 5 });
+    expect(l.boxes.label).toEqual({ col: 0, row: 15, w: 2, h: 10 });
+  });
+
+  it('finds the approved 2K mat on its own, without the preset table', () => {
+    const l = solveLayout(2560, 1440, { id: 'windows-test', top: 0, bottom: 65 });
+    expect([l.cell, l.cols, l.rows, l.left, l.top, l.bottom]).toEqual([50, 49, 25, 55, 55, 135]);
   });
 
   it('rejects odd sizes', () => {

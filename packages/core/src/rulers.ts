@@ -18,7 +18,7 @@ export const rulersLayer = (o: RulersOptions): Layer => ({
     const tickW = cell >= 60 ? 2 : 1;
     for (let i = 0; i <= cols; i++) {
       const x = left + i * cell;
-      const major = i >= 2 && (i - 2) % 5 === 0;
+      const major = i > 0 && i < cols && (i - l.majorCol) % 5 === 0;
       ctx.fillText(String(i), x, top - 26 * s);
       ctx.fillText(String(i), x, bottomY + 62 * s);
       const len = Math.round((major ? 20 : 10) * s);

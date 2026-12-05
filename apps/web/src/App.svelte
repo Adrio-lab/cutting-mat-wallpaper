@@ -2,18 +2,17 @@
   import {
     createLayers,
     DEFAULT_SETTINGS,
+    evenSize,
+    FORMATS,
     loadSettings,
+    MAX_SIDE,
+    MIN_SIDE,
+    PROFILES,
     parseHex,
     renderMat,
     resolveSettings,
     type Settings,
   } from '@cmw/core';
-
-  const sizes = [
-    { label: '1080 (1920×1080)', w: 1920, h: 1080 },
-    { label: '2K (2560×1440)', w: 2560, h: 1440 },
-    { label: '4K (3840×2160)', w: 3840, h: 2160 },
-  ];
 
   const presets = ['#C9540F', '#1D7A55', '#1F3A5F', '#111111', '#E8E2D6', '#FFE600'];
 
@@ -36,10 +35,12 @@
 
   let canvas: HTMLCanvasElement;
   let settings = $state<Settings>(readSaved());
-  let size = $state(sizes[1]);
   let hexInput = $state(readSaved().background);
+  let error = $state('');
 
-  const resolved = $derived(resolveSettings(settings, size.w, size.h));
+  const resolved = $derived(resolveSettings(settings));
+  const screen = $derived(resolved.screen);
+  const format = $derived(FORMATS.find((f) => f.id === settings.format) ?? FORMATS[0]);
   const manualFg = $derived(settings.foreground !== '');
 
   // save every change in this browser (it may fail in private windows: that's fine)
@@ -56,8 +57,7 @@
   let job = 0;
   $effect(() => {
     const r = resolved;
-    const w = size.w;
-    const h = size.h;
+    const { width: w, height: h, reserve } = r.screen;
     const id = ++job;
     const text = [...r.content.title, ...r.content.caption, ...r.content.label].join(' ');
     Promise.all([
@@ -66,7 +66,12 @@
       document.fonts.load('500 14px Inter', '0123456789 cm in'),
     ]).then(() => {
       if (id !== job) return; // a newer change already started
-      renderMat(canvas, { width: w, height: h, theme: r.theme, layers: createLayers(r.content) });
+      try {
+        renderMat(canvas, { width: w, height: h, reserve, theme: r.theme, layers: createLayers(r.content) });
+        error = '';
+      } catch {
+        error = 'Con questa misura e con queste barre il tappetino non ci sta: riduci lo spazio libero o aumenta la risoluzione.';
+      }
     });
   });
 
@@ -81,6 +86,14 @@
     settings.foreground = on ? resolved.theme.foreground : '';
   }
 
+  function setFormat(id: string) {
+    settings.format = id;
+    const f = FORMATS.find((x) => x.id === id);
+    if (f && f.sizes.length && !f.sizes.some((z) => `${z.w}x${z.h}` === settings.resolution)) {
+      settings.resolution = `${f.sizes[0].w}x${f.sizes[0].h}`;
+    }
+  }
+
   function reset() {
     settings = { ...DEFAULT_SETTINGS };
     hexInput = settings.background;
@@ -91,7 +104,7 @@
       if (!blob) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `cutting-mat-${size.w}x${size.h}.png`;
+      a.download = `cutting-mat-${screen.width}x${screen.height}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }, 'image/png');
@@ -182,20 +195,65 @@
     </section>
 
     <section>
-      <h2>Scarica</h2>
+      <h2>Schermo</h2>
       <label class="field">
-        Risoluzione
-        <select bind:value={size}>
-          {#each sizes as s}<option value={s}>{s.label}</option>{/each}
+        Formato
+        <select value={settings.format} onchange={(e) => setFormat(e.currentTarget.value)}>
+          {#each FORMATS as f}<option value={f.id}>{f.name}</option>{/each}
         </select>
       </label>
-      <button class="primary" onclick={download}>Scarica PNG</button>
+      {#if format.id === 'custom'}
+        <div class="pair">
+          <label class="field">
+            Larghezza <small>px</small>
+            <input type="number" min={MIN_SIDE} max={MAX_SIDE} step="2" value={settings.customWidth}
+              onchange={(e) => (settings.customWidth = evenSize(e.currentTarget.valueAsNumber))} />
+          </label>
+          <label class="field">
+            Altezza <small>px</small>
+            <input type="number" min={MIN_SIDE} max={MAX_SIDE} step="2" value={settings.customHeight}
+              onchange={(e) => (settings.customHeight = evenSize(e.currentTarget.valueAsNumber))} />
+          </label>
+        </div>
+        <p class="hint">Valori pari, da {MIN_SIDE} a {MAX_SIDE} px.</p>
+      {:else}
+        <label class="field">
+          Risoluzione
+          <select bind:value={settings.resolution}>
+            {#each format.sizes as z}<option value={`${z.w}x${z.h}`}>{z.w} × {z.h}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <label class="field">
+        Sistema <small>(lascia libere le barre e il dock)</small>
+        <select bind:value={settings.profile}>
+          {#each PROFILES as p}<option value={p.id}>{p.name}</option>{/each}
+        </select>
+      </label>
+      {#if settings.profile === 'custom'}
+        <div class="pair">
+          <label class="field">
+            Libero sopra <small>px</small>
+            <input type="number" min="0" step="1" bind:value={settings.reserveTop} />
+          </label>
+          <label class="field">
+            Libero sotto <small>px</small>
+            <input type="number" min="0" step="1" bind:value={settings.reserveBottom} />
+          </label>
+        </div>
+      {/if}
+    </section>
+
+    <section>
+      <h2>Scarica</h2>
+      <button class="primary" onclick={download} disabled={!!error}>Scarica PNG {screen.width} × {screen.height}</button>
       <button class="ghost" onclick={reset}>Ripristina i valori iniziali</button>
     </section>
   </aside>
 
   <main>
-    <canvas bind:this={canvas}></canvas>
+    {#if error}<p class="error">{error}</p>{/if}
+    <canvas bind:this={canvas} class:stale={!!error}></canvas>
     <p class="note">L'anteprima è rimpicciolita, quindi le righe sottili possono sembrare irregolari. Il PNG scaricato è esatto pixel per pixel.</p>
   </main>
 </div>
@@ -231,6 +289,13 @@
   .primary { background: #eee; color: #111; border: none; font-weight: 600; }
   .ghost { background: none; color: #aaa; border: 1px solid #333; }
   canvas { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 0 0 1px #2a2a2a; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  input[type='number'] {
+    background: #0f0f0f; color: #eee; border: 1px solid #333; border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 13px; width: 100%; box-sizing: border-box;
+  }
+  .error { font-size: 13px; color: #f0c977; background: #2a2110; padding: 10px 12px; border-radius: 6px; margin: 0; }
+  canvas.stale { opacity: 0.4; }
+  .primary:disabled { opacity: 0.5; cursor: not-allowed; }
   .note { font-size: 12px; color: #888; margin: 0; }
   @media (max-width: 800px) {
     .app { grid-template-columns: 1fr; }

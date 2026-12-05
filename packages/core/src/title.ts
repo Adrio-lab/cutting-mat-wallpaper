@@ -1,16 +1,15 @@
 import { type Layer, scaleOf } from './layer';
 import { drawBoo } from './logo';
 import type { Layout } from './layout';
-import type { Zone } from './zones';
+import { cellsToPx, type Zone } from './zones';
 
 export interface TitleOptions { lines: string[]; showLogo: boolean }
 
-/** Title box: 15x5 cells, columns 17-32, rows 10-15. Text on the left, logo on the right. */
+/** Title box: 15x5 cells, centred (columns 17-32, rows 10-15 at 49x25). Text on the left, logo on the right. */
 export function titleZone(l: Layout): Zone {
-  const bottomY = l.top + l.rows * l.cell;
   return {
     id: 'title',
-    rect: { x: l.left + 17 * l.cell, y: bottomY - 15 * l.cell, w: 15 * l.cell, h: 5 * l.cell },
+    rect: cellsToPx(l, l.boxes.title),
     inset: { l: 2, t: 2, r: 2, b: 2 },
   };
 }

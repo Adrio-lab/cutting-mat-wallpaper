@@ -1,14 +1,14 @@
 import { type Layer, scaleOf } from './layer';
 import type { Layout } from './layout';
-import type { Zone } from './zones';
+import { cellsToPx, type Zone } from './zones';
 
 export interface LabelOptions { lines: string[] }
 
-/** Label box: 2x10 cells, top-left corner, text runs vertically. */
+/** Label box: 2x10 cells (±2 rows), top-left corner, text runs vertically. */
 export function labelZone(l: Layout): Zone {
   return {
     id: 'label',
-    rect: { x: l.left, y: l.top, w: 2 * l.cell, h: 10 * l.cell },
+    rect: cellsToPx(l, l.boxes.label),
     inset: { l: 3, t: 3, r: 2, b: 2 },
   };
 }
