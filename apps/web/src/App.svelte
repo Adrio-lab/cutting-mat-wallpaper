@@ -11,8 +11,12 @@
     parseHex,
     renderMat,
     resolveSettings,
+    type LogoImage,
     type Settings,
   } from '@cmw/core';
+  import { onMount } from 'svelte';
+  import { LogoError, pickFile, type Picked, svgToLogo, traceRaster } from './logo-import';
+  import { deleteLogo, loadLogo, saveLogo } from './logo-store';
 
   const presets = ['#C9540F', '#1D7A55', '#1F3A5F', '#111111', '#E8E2D6', '#FFE600'];
 
@@ -43,6 +47,96 @@
   const format = $derived(FORMATS.find((f) => f.id === settings.format) ?? FORMATS[0]);
   const manualFg = $derived(settings.foreground !== '');
 
+  // --- the user's logo (kept in IndexedDB, never uploaded) ---
+  let userLogo = $state<LogoImage | null>(null);
+  let userLogoName = $state('');
+  let pending = $state<Picked | null>(null);
+  let pendingSvg = $state('');
+  let logoBusy = $state(false);
+  let logoMsg = $state('');
+  let fileInput: HTMLInputElement;
+
+  const logoPos = $derived(!settings.showLogo ? 'none' : settings.logoSide);
+  function setLogoPos(v: 'right' | 'left' | 'none') {
+    settings.showLogo = v !== 'none';
+    if (v !== 'none') settings.logoSide = v;
+  }
+
+  onMount(async () => {
+    const saved = await loadLogo();
+    if (!saved) return;
+    try {
+      userLogo = await svgToLogo(saved.svg);
+      userLogoName = saved.name;
+    } catch {
+      /* a broken save: ignore it, Boo is used */
+    }
+  });
+
+  async function onFile(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    cancelPending();
+    logoMsg = '';
+    logoBusy = true;
+    try {
+      pending = await pickFile(file);
+      pendingSvg = pending.kind === 'svg' ? pending.svg : await traceRaster(pending.pixels, pending.threshold, pending.invert);
+    } catch (err) {
+      logoMsg = err instanceof LogoError ? err.message : 'Qualcosa è andato storto con questo file.';
+      cancelPending();
+    } finally {
+      logoBusy = false;
+    }
+  }
+
+  async function retrace() {
+    if (pending?.kind !== 'raster') return;
+    logoBusy = true;
+    logoMsg = '';
+    try {
+      pendingSvg = await traceRaster(pending.pixels, pending.threshold, pending.invert);
+    } catch (err) {
+      pendingSvg = '';
+      logoMsg = err instanceof LogoError ? err.message : 'Conversione non riuscita.';
+    } finally {
+      logoBusy = false;
+    }
+  }
+
+  function cancelPending() {
+    if (pending?.kind === 'raster') URL.revokeObjectURL(pending.url);
+    pending = null;
+    pendingSvg = '';
+  }
+
+  async function acceptLogo() {
+    if (!pending || !pendingSvg) return;
+    const name = pending.name;
+    try {
+      userLogo = await svgToLogo(pendingSvg);
+      userLogoName = name;
+      settings.logo = 'custom';
+      if (!settings.showLogo) settings.showLogo = true;
+      await saveLogo({ svg: pendingSvg, name }).catch(() => {
+        logoMsg = 'Il logo è in uso, ma questo browser non mi lascia salvarlo: alla prossima apertura tornerà Boo.';
+      });
+    } catch (err) {
+      logoMsg = err instanceof LogoError ? err.message : 'Non riesco a usare questo logo.';
+    }
+    cancelPending();
+  }
+
+  async function removeLogo() {
+    userLogo = null;
+    userLogoName = '';
+    settings.logo = 'boo';
+    await deleteLogo().catch(() => undefined);
+  }
+
+  const maskUrl = (svg: string) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+
   // save every change in this browser (it may fail in private windows: that's fine)
   $effect(() => {
     const json = JSON.stringify(settings);
@@ -58,6 +152,7 @@
   $effect(() => {
     const r = resolved;
     const { width: w, height: h, reserve } = r.screen;
+    const logoImage = settings.logo === 'custom' && userLogo ? userLogo : undefined;
     const id = ++job;
     const text = [...r.content.title, ...r.content.caption, ...r.content.label].join(' ');
     Promise.all([
@@ -67,7 +162,7 @@
     ]).then(() => {
       if (id !== job) return; // a newer change already started
       try {
-        renderMat(canvas, { width: w, height: h, reserve, theme: r.theme, layers: createLayers(r.content) });
+        renderMat(canvas, { width: w, height: h, reserve, theme: r.theme, layers: createLayers({ ...r.content, logoImage }) });
         error = '';
       } catch {
         error = 'Con questa misura e con queste barre il tappetino non ci sta: riduci lo spazio libero o aumenta la risoluzione.';
@@ -180,10 +275,72 @@
         Etichetta in alto a sinistra
         <input type="text" bind:value={settings.labelTitle} />
       </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={settings.showLogo} />
-        Mostra il logo
-      </label>
+    </section>
+
+    <section>
+      <h2>Logo</h2>
+      <div class="seg" role="radiogroup" aria-label="Posizione del logo">
+        {#each [['right', 'Destra'], ['left', 'Sinistra'], ['none', 'Nessuno']] as [v, label]}
+          <label class:on={logoPos === v}>
+            <input type="radio" name="logo-pos" value={v} checked={logoPos === v} onchange={() => setLogoPos(v as 'right' | 'left' | 'none')} />{label}
+          </label>
+        {/each}
+      </div>
+      {#if userLogo}
+        <div class="seg" role="radiogroup" aria-label="Quale logo">
+          <label class:on={settings.logo === 'boo'}><input type="radio" value="boo" bind:group={settings.logo} />Boo</label>
+          <label class:on={settings.logo === 'custom'}><input type="radio" value="custom" bind:group={settings.logo} />Il mio logo</label>
+        </div>
+        <p class="hint">Il tuo logo: <strong>{userLogoName}</strong>. Resta solo in questo browser.</p>
+      {/if}
+      <input bind:this={fileInput} type="file" hidden
+        accept=".svg,.png,.jpg,.jpeg,.webp,.eps,.ai,image/svg+xml,image/png,image/jpeg,image/webp" onchange={onFile} />
+      <div class="row">
+        <button class="ghost" onclick={() => fileInput.click()} disabled={logoBusy}>
+          {userLogo ? 'Carica un altro logo' : 'Carica il tuo logo'}
+        </button>
+        {#if userLogo}<button class="ghost" onclick={removeLogo}>Elimina</button>{/if}
+      </div>
+      <p class="hint">Meglio un SVG: resta nitido a ogni risoluzione. PNG e JPG vengono convertiti in vettoriale qui nel browser.</p>
+      {#if logoBusy}<p class="hint">Sto preparando il logo…</p>{/if}
+      {#if logoMsg}<p class="notice">{logoMsg}</p>{/if}
+
+      {#if pending}
+        <div class="review">
+          <div class="compare">
+            <figure>
+              <div class="before">
+                {#if pending.kind === 'raster'}<img src={pending.url} alt="Logo originale" />
+                {:else}<img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(pending.svg)}`} alt="Logo originale" />{/if}
+              </div>
+              <figcaption>Prima</figcaption>
+            </figure>
+            <figure>
+              <div class="after" style:background={resolved.theme.background}>
+                {#if pendingSvg}
+                  <div class="shape" style:background={resolved.theme.foreground}
+                    style:mask-image={maskUrl(pendingSvg)} style:-webkit-mask-image={maskUrl(pendingSvg)}></div>
+                {/if}
+              </div>
+              <figcaption>Dopo</figcaption>
+            </figure>
+          </div>
+          {#if pending.kind === 'raster'}
+            <label class="field">
+              Soglia <small>({pending.threshold})</small>
+              <input type="range" min="1" max="255" bind:value={pending.threshold} onchange={retrace} />
+            </label>
+            <label class="check">
+              <input type="checkbox" bind:checked={pending.invert} onchange={retrace} />
+              Inverti (scambia forma e sfondo)
+            </label>
+          {/if}
+          <div class="row">
+            <button class="primary" onclick={acceptLogo} disabled={!pendingSvg || logoBusy}>Usa questo logo</button>
+            <button class="ghost" onclick={cancelPending}>Annulla</button>
+          </div>
+        </div>
+      {/if}
     </section>
 
     <section>
@@ -317,6 +474,18 @@
   canvas { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
   canvas.stale { opacity: 0.4; }
   .error { font-size: 16px; font-weight: 330; background: var(--block-coral); padding: 16px 24px; border-radius: 8px; margin: 0; }
+  .notice { font-size: 14px; font-weight: 330; line-height: 1.45; background: var(--block-cream); padding: 12px 14px; border-radius: 8px; margin: 0; }
+  .review { display: grid; gap: 12px; padding: 16px; border-radius: 8px; background: var(--surface-soft); }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  figure { margin: 0; display: grid; gap: 6px; }
+  figcaption { font-family: var(--mono); font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; }
+  .before, .after { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; padding: 12px; box-sizing: border-box; overflow: hidden; }
+  .before { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border: 1px solid var(--hairline); }
+  .before img { max-width: 100%; max-height: 100%; }
+  .shape { width: 100%; height: 100%; mask-size: contain; mask-repeat: no-repeat; mask-position: center;
+    -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }
+  input[type='range'] { width: 100%; accent-color: var(--ink); }
+  .ghost:disabled { opacity: 0.5; cursor: not-allowed; }
   .note { font-size: 14px; font-weight: 330; margin: 0; }
   @media (max-width: 800px) {
     .app { grid-template-columns: 1fr; }

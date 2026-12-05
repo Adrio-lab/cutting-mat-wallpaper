@@ -8,3 +8,6 @@ export * from './color';
 export * from './text';
 export * from './settings';
 export * from './screens';
+export * from './logo';
+export * from './mask';
+export { logoBox } from './title';

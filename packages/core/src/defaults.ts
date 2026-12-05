@@ -3,14 +3,17 @@ import { captionLayer } from './caption';
 import { backgroundLayer, gridLayer } from './grid';
 import { labelLayer } from './label';
 import type { Layer } from './layer';
+import type { LogoImage, LogoSide } from './logo';
 import { rulersLayer } from './rulers';
-import { titleLayer } from './title';
+import { logoLayer, titleLayer } from './title';
 
 export interface Content {
   title: string[];
   caption: string[];
   label: string[];
-  showLogo: boolean;
+  logo: LogoSide;
+  /** the user's logo, already decoded; absent = Boo */
+  logoImage?: LogoImage;
   unit: 'cm' | 'in';
 }
 
@@ -24,7 +27,7 @@ export const DEFAULT_CONTENT: Content = {
     'Progress beats polish, every time.',
   ],
   label: ['CUTTING MAT WALLPAPER PACK V2', '16 X 9 ASPECT RATIO - 2026'],
-  showLogo: true,
+  logo: 'right',
   unit: 'cm',
 };
 
@@ -35,7 +38,8 @@ export function createLayers(c: Content = DEFAULT_CONTENT): Layer[] {
     rulersLayer({ unit: c.unit }),
     gridLayer,
     anglesLayer,
-    titleLayer({ lines: c.title, showLogo: c.showLogo }),
+    titleLayer({ lines: c.title, logo: c.logo, image: c.logoImage }),
+    logoLayer({ side: c.logo, image: c.logoImage }),
     captionLayer({ lines: c.caption }),
     labelLayer({ lines: c.label }),
   ];

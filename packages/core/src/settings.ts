@@ -18,6 +18,7 @@ export interface Settings {
   title: string;
   caption: string;
   labelTitle: string;
+  /** kept for old saves: false means no logo */
   showLogo: boolean;
   unit: Unit;
   /** screen format id (see FORMATS) and, for the presets, the resolution as "WxH" */
@@ -29,6 +30,10 @@ export interface Settings {
   profile: string;
   reserveTop: number;
   reserveBottom: number;
+  /** logo position in the title box */
+  logoSide: 'right' | 'left';
+  /** 'boo' = default logo; 'custom' = the logo saved in this browser */
+  logo: 'boo' | 'custom';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -48,6 +53,8 @@ export const DEFAULT_SETTINGS: Settings = {
   profile: 'windows',
   reserveTop: 0,
   reserveBottom: 0,
+  logoSide: 'right',
+  logo: 'boo',
 };
 
 export interface Screen { width: number; height: number; reserve: Reserve; ratio: string }
@@ -90,7 +97,7 @@ export function resolveSettings(s: Settings, year = new Date().getFullYear()): R
       title: title.length ? title : [' '],
       caption: splitLines(s.caption, 5),
       label: [s.labelTitle.trim().toUpperCase(), `${screen.ratio} - ${year}`],
-      showLogo: s.showLogo,
+      logo: !s.showLogo ? 'none' : s.logoSide === 'left' ? 'left' : 'right',
       unit: s.unit,
     },
   };

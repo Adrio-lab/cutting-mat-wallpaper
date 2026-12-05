@@ -18,3 +18,36 @@ export function drawBoo(ctx: CanvasRenderingContext2D, x: number, y: number, siz
   ctx.fill();
   ctx.restore();
 }
+
+export type LogoSide = 'right' | 'left' | 'none';
+
+/** A logo given by the user: any image whose alpha is the shape (it is recoloured with the foreground). */
+export interface LogoImage {
+  source: CanvasImageSource;
+  /** width / height */
+  aspect: number;
+}
+
+/** Widest a logo may be, in multiples of its height, so the title always keeps room for text. */
+export const MAX_LOGO_ASPECT = 2.5;
+
+export const logoAspect = (logo?: LogoImage): number =>
+  logo ? Math.min(MAX_LOGO_ASPECT, Math.max(0.2, logo.aspect)) : 1;
+
+/** Draws the image as a single-colour shape: its alpha, filled with the foreground. */
+export function drawMask(ctx: CanvasRenderingContext2D, img: LogoImage, x: number, y: number, h: number, t: Theme): void {
+  const boxW = Math.round(h * logoAspect(img));
+  const boxH = Math.round(h);
+  // fit the image inside the box, keeping its proportions
+  const k = Math.min(boxW / img.aspect, boxH);
+  const w = Math.max(1, Math.round(k * img.aspect));
+  const hh = Math.max(1, Math.round(k));
+  const tmp = new OffscreenCanvas(w, hh);
+  const c = tmp.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(img.source, 0, 0, w, hh);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = t.foreground;
+  c.fillRect(0, 0, w, hh);
+  ctx.drawImage(tmp, Math.round(x + (boxW - w) / 2), Math.round(y + (boxH - hh) / 2));
+}
