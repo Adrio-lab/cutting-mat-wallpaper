@@ -1,2 +1,20 @@
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-body { margin: 0; background: #111; color: #eee; }
+/* Interface style: black-and-white editorial frame, pastel blocks (getdesign.md "Figma" analysis).
+   Only the panel uses it: the mat itself keeps its own approved design. */
+:root {
+  color-scheme: light;
+  --ink: #000000;
+  --canvas: #ffffff;
+  --hairline: #e6e6e6;
+  --hairline-soft: #f1f1f1;
+  --surface-soft: #f7f7f5;
+  --block-lime: #dceeb1;
+  --block-lilac: #c5b0f4;
+  --block-cream: #f4ecd6;
+  --block-mint: #c8e6cd;
+  --block-coral: #f3c9b6;
+  --sans: 'Inter Variable', 'SF Pro Display', system-ui, helvetica, sans-serif;
+  --mono: 'JetBrains Mono', 'SF Mono', menlo, monospace;
+  font-family: var(--sans);
+  font-feature-settings: 'kern';
+}
+body { margin: 0; background: var(--canvas); color: var(--ink); }
