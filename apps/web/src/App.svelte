@@ -9,8 +9,19 @@
 
   let canvas: HTMLCanvasElement;
   let size = $state(sizes[1]);
+  let fontsReady = $state(false);
+
+  // the canvas can only use a font once the browser has loaded it
+  $effect(() => {
+    Promise.all([
+      document.fonts.load('400 92px Newsreader', 'It’s time to show up.'),
+      document.fonts.load('400 20px Inter', 'Don’t wait until you feel ready. 0123456789°'),
+      document.fonts.load('500 14px Inter', '0123456789'),
+    ]).then(() => (fontsReady = true));
+  });
 
   $effect(() => {
+    if (!fontsReady) return;
     renderMat(canvas, { width: size.w, height: size.h });
   });
 
