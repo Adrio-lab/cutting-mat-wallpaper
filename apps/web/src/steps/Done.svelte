@@ -62,7 +62,7 @@
   const word = 'Pronto.';
 
   // donations: discreet, at the very bottom
-  const BTC_ADDRESS = '__BTC_ADDRESS__';
+  const BTC_ADDRESS = 'bc1q2exrwr8x0c4e970vveanxsz5rn2vhr8wjwe462';
   const PAYPAL = 'https://www.paypal.me/adrianolopizzo';
   let btcCopied = $state(0); // a new number replays the toast
 
