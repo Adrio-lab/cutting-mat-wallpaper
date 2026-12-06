@@ -19,6 +19,7 @@ const CASES: [string, string, string, 'landscape' | 'portrait'][] = [
   ['mac', 'external', '3440x1440', 'landscape'],
   ['ipad', 'ipad-pro13', '2752x2064', 'portrait'],
   ['iphone', 'iphone-16', '1179x2556', 'portrait'],
+  ['android', 'pixel-pro', '1280x2856', 'portrait'],
 ];
 
 const settingsFor = ([device, format, resolution, orientation]: (typeof CASES)[number]): Settings =>

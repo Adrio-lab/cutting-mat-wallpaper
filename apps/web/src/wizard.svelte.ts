@@ -80,8 +80,8 @@ export function chooseDevice(id: DeviceId): boolean {
     return true;
   }
   const d = deviceOf(id);
-  if (here.device === id && d.custom) {
-    // a desktop we do not know: offer its exact size
+  if (here.device === id) {
+    // a screen we do not know: offer its exact size
     s.format = 'custom';
     s.customWidth = here.w;
     s.customHeight = here.h;

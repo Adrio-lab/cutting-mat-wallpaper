@@ -1,7 +1,7 @@
 import { type ContrastLevel, contrast, type Pick, parseHex, pickForeground, toHex } from './color';
 import type { Content } from './defaults';
-import { deviceOf } from './devices';
-import { evenSize, FORMATS, type Reserve, ratioLabel, reserveFor } from './screens';
+import { deviceOf, PHONES } from './devices';
+import { evenSize, FORMATS, wholeSize, type Reserve, ratioLabel, reserveFor } from './screens';
 import { splitLines } from './text';
 import type { Theme } from './theme';
 
@@ -72,9 +72,12 @@ export function resolveScreen(s: Settings): Screen {
   let width: number;
   let height: number;
   let label = '';
-  if (s.format === 'custom' && device.custom) {
-    width = evenSize(s.customWidth);
-    height = evenSize(s.customHeight);
+  if (s.format === 'custom') {
+    const phone = PHONES.includes(device.id);
+    const size = phone ? wholeSize : evenSize;
+    width = size(s.customWidth);
+    height = size(s.customHeight);
+    if (phone) label = device.id.toUpperCase(); // a phone's ratio ("9 X 19.5") says little
   } else {
     const option = device.options.find((o) => o.id === s.format) ?? device.options[0];
     const size = option.sizes.find((z) => `${z.w}x${z.h}` === s.resolution) ?? option.sizes[0];
@@ -82,7 +85,8 @@ export function resolveScreen(s: Settings): Screen {
     height = size.h;
     label = option.label;
   }
-  if (device.rotatable && (s.orientation === 'portrait') !== height > width) [width, height] = [height, width];
+  // a custom size is taken as typed: no turning
+  if (device.rotatable && s.format !== 'custom' && (s.orientation === 'portrait') !== height > width) [width, height] = [height, width];
   const reserve = reserveFor(device.profile, width, height);
   // a known monitor size gets its usual name ("21 X 9"), not the exact fraction ("43 X 18")
   const known = FORMATS.find((f) => !f.id.startsWith('ipad') && f.sizes.some((z) => z.w === width && z.h === height));

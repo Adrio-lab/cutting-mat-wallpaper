@@ -60,6 +60,27 @@
   }
 
   const word = 'Pronto.';
+
+  // donations: discreet, at the very bottom
+  const BTC_ADDRESS = '__BTC_ADDRESS__';
+  const PAYPAL = 'https://www.paypal.me/adrianolopizzo';
+  let btcCopied = $state(0); // a new number replays the toast
+
+  /** the card moves (it has a transform), so the toast lives on <body> to sit at the bottom of the screen */
+  function portal(node: HTMLElement) {
+    document.body.append(node);
+    return { destroy: () => node.remove() };
+  }
+
+  async function copyBtc() {
+    try {
+      await navigator.clipboard.writeText(BTC_ADDRESS);
+    } catch {
+      prompt('Indirizzo BTC', BTC_ADDRESS);
+    }
+    btcCopied = Date.now();
+    setTimeout(() => { if (Date.now() - btcCopied >= 2600) btcCopied = 0; }, 2700);
+  }
 </script>
 
 {#if failed}
@@ -83,6 +104,22 @@
       <Icon name={copied ? 'check' : 'link'} size={22} />{copied ? 'Link copiato' : 'Copia link'}
     </button>
   </div>
+  <div class="donate" style:--i={12}>
+    <button class="coin" onclick={copyBtc} aria-label="Copia l'indirizzo Bitcoin per una donazione" title="Dona in Bitcoin">
+      <Icon name="btc" size={20} />
+    </button>
+    <a class="coin" href={PAYPAL} target="_blank" rel="noopener noreferrer" aria-label="Dona con PayPal" title="Dona con PayPal">
+      <Icon name="paypal" size={20} />
+    </a>
+  </div>
+  {#key btcCopied}
+    {#if btcCopied}
+      <div class="toast" role="status" use:portal>
+        <Icon name="copy" size={20} />
+        <span class="words">{#each 'Indirizzo BTC copiato correttamente'.split(' ') as w, i}<span style:--w={i}>{w}</span>{/each}</span>
+      </div>
+    {/if}
+  {/key}
 {/if}
 
 <style>
@@ -109,7 +146,30 @@
   @keyframes spin { from { transform: scale(0) rotate(-120deg); } }
   @keyframes draw { to { stroke-dashoffset: 0; } }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+  .donate { display: flex; justify-content: center; gap: 10px; margin-top: 8px; animation: rise 0.55s calc(0.35s + var(--i) * 70ms) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .coin {
+    width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 9999px;
+    background: transparent; color: #6b6b67; border: 1px solid var(--hairline); text-decoration: none;
+    transition: color 0.2s, background 0.2s, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .coin:hover { color: var(--ink); background: var(--surface-soft); transform: translateY(-2px); }
+  /* "copied": a green pill that springs up from the bottom, the words following one by one */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 9999px; background: #2e9e5b; color: #fff; font-size: 16px; font-weight: 540; white-space: nowrap;
+    animation: toast 2.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  }
+  .toast :global(svg) { animation: spin 0.5s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+  .words { display: flex; gap: 0.3em; }
+  .words span { display: inline-block; animation: up 0.5s calc(0.12s + var(--w) * 50ms) cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+  @keyframes toast {
+    0% { opacity: 0; transform: translateY(24px) scale(0.9); }
+    14%, 82% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translateY(12px) scale(0.96); }
+  }
   @media (prefers-reduced-motion: reduce) {
+    .donate, .toast, .toast :global(svg), .words span { animation: none !important; }
     .kinetic span, .tick, .size, .actions > *, .dots i { animation: none !important; }
     .tick :global(path) { animation: none; stroke-dashoffset: 0; }
   }

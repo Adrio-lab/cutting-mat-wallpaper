@@ -9,7 +9,7 @@ import { gridRect } from './zones';
 const sizes = FORMATS.flatMap((f) => f.sizes.map((s) => [f.id, s.w, s.h] as const));
 const customs = [[720, 720], [7680, 720], [720, 7680], [1366, 768], [1600, 2560], [7680, 4320]] as const;
 const cases = [...sizes, ...customs.map(([w, h]) => ['custom', w, h] as const)];
-const desktopProfiles = PROFILES.filter((p) => p.id !== 'iphone');
+const desktopProfiles = PROFILES.filter((p) => p.id !== 'iphone' && p.id !== 'android');
 /** every device model, with the device's own profile (iPads in both orientations) */
 const deviceCases = DEVICES.flatMap((d) =>
   d.options.flatMap((o) => o.sizes.flatMap((z) => {
@@ -102,8 +102,12 @@ describe('screen helpers', () => {
     expect([ipad.width, ipad.height]).toEqual([2064, 2752]);
     const phone = screen({ device: 'iphone', format: 'iphone-16' });
     expect([phone.width, phone.height, phone.reserve.id]).toEqual([1179, 2556, 'iphone']);
-    // a custom size only where the device allows it
-    expect(screen({ device: 'iphone', format: 'custom' }).width).toBe(1206);
+    // every device takes a custom size; phones keep odd widths, the rest are made even
+    const odd = screen({ device: 'iphone', format: 'custom', customWidth: 1179, customHeight: 2556 });
+    expect([odd.width, odd.height, odd.ratio]).toEqual([1179, 2556, 'IPHONE']);
+    expect(screen({ device: 'ipad', format: 'custom', customWidth: 1640, customHeight: 2360, orientation: 'landscape' }).width).toBe(1640);
+    const android = screen({ device: 'android', format: 'pixel-pro' });
+    expect([android.width, android.height, android.reserve.id, android.ratio]).toEqual([1280, 2856, 'android', 'ANDROID']);
     expect(screen({ device: 'mac', format: 'custom', customWidth: 3001 }).width).toBe(3000);
   });
 
@@ -112,6 +116,8 @@ describe('screen helpers', () => {
     expect(guessDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe('ipad');
     expect(guessDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe('mac');
     expect(guessDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('windows');
+    expect(guessDevice('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36')).toBe('android');
+    expect(matchScreen('android', 1080, 2340)?.format).toBe('galaxy-s');
     expect(matchScreen('mac', 3024, 1964)).toEqual({ format: 'mbp14', resolution: '3024x1964', orientation: 'landscape' });
     expect(matchScreen('ipad', 1640, 2360)?.orientation).toBe('portrait');
     expect(matchScreen('windows', 2560, 1440)?.format).toBe('16:9');

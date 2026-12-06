@@ -5,7 +5,10 @@
  */
 import { FORMATS, type Resolution } from './screens';
 
-export type DeviceId = 'mac' | 'windows' | 'ipad' | 'iphone';
+export type DeviceId = 'mac' | 'windows' | 'ipad' | 'iphone' | 'android';
+
+/** Phones: the first screen groups them under one "Mobile" choice. */
+export const PHONES: DeviceId[] = ['iphone', 'android'];
 
 export interface ScreenOption {
   id: string;
@@ -26,8 +29,6 @@ export interface Device {
   options: ScreenOption[];
   /** iPad: landscape or portrait */
   rotatable: boolean;
-  /** offers a "custom size" option */
-  custom: boolean;
 }
 
 const one = (id: string, name: string, w: number, h: number): ScreenOption => ({
@@ -40,7 +41,7 @@ const ratios: ScreenOption[] = FORMATS.filter((f) => f.sizes.length && !f.id.sta
 
 export const DEVICES: Device[] = [
   {
-    id: 'mac', name: 'Mac', profile: 'macos', optionName: 'Modello', rotatable: false, custom: true,
+    id: 'mac', name: 'Mac', profile: 'macos', optionName: 'Modello', rotatable: false,
     options: [
       one('mba13', 'MacBook Air 13', 2560, 1664),
       one('mba15', 'MacBook Air 15', 2880, 1864),
@@ -55,9 +56,9 @@ export const DEVICES: Device[] = [
       },
     ],
   },
-  { id: 'windows', name: 'Windows', profile: 'windows', optionName: 'Formato', rotatable: false, custom: true, options: ratios },
+  { id: 'windows', name: 'Windows', profile: 'windows', optionName: 'Formato', rotatable: false, options: ratios },
   {
-    id: 'ipad', name: 'iPad', profile: 'ipad', optionName: 'Modello', rotatable: true, custom: false,
+    id: 'ipad', name: 'iPad', profile: 'ipad', optionName: 'Modello', rotatable: true,
     options: [
       one('ipad', 'iPad', 2360, 1640),
       one('ipad-mini', 'iPad mini', 2266, 1488),
@@ -68,7 +69,7 @@ export const DEVICES: Device[] = [
     ],
   },
   {
-    id: 'iphone', name: 'iPhone', profile: 'iphone', optionName: 'Modello', rotatable: false, custom: false,
+    id: 'iphone', name: 'iPhone', profile: 'iphone', optionName: 'Modello', rotatable: false,
     options: [
       one('iphone-17', 'iPhone 16 Pro · 17 · 17 Pro', 1206, 2622),
       one('iphone-17-max', 'iPhone 16 Pro Max · 17 Pro Max', 1320, 2868),
@@ -79,16 +80,32 @@ export const DEVICES: Device[] = [
       one('iphone-mini', 'iPhone 12 mini · 13 mini', 1080, 2340),
     ],
   },
+  {
+    id: 'android', name: 'Android', profile: 'android', optionName: 'Modello', rotatable: false,
+    options: [
+      one('galaxy-s', 'Galaxy S25 · S24', 1080, 2340),
+      one('galaxy-s-ultra', 'Galaxy S25 Ultra · S24 Ultra', 1440, 3120),
+      one('galaxy-s-plus', 'Galaxy S25+ · S24+', 1440, 3120),
+      one('galaxy-a', 'Galaxy A56 · A55 · A36 · A35', 1080, 2340),
+      one('pixel', 'Pixel 10 · 9 · 9a', 1080, 2424),
+      one('pixel-pro', 'Pixel 10 Pro · 9 Pro', 1280, 2856),
+      one('pixel-pro-xl', 'Pixel 10 Pro XL · 9 Pro XL', 1344, 2992),
+      one('xiaomi', 'Xiaomi 15', 1200, 2670),
+      one('oneplus', 'OnePlus 13', 1440, 3168),
+      one('fhd', 'Altri Android Full HD+', 1080, 2400),
+    ],
+  },
 ];
 
-/** Shorter label for the mat: "IPHONE 16 PRO" rather than the whole list of models. */
-for (const o of DEVICES.find((d) => d.id === 'iphone')!.options) o.label = 'IPHONE';
+/** Shorter label for the mat: "IPHONE" rather than the whole list of models. */
+for (const id of PHONES) for (const o of DEVICES.find((d) => d.id === id)!.options) o.label = id.toUpperCase();
 
 export const deviceOf = (id: string): Device => DEVICES.find((d) => d.id === id) ?? DEVICES[1];
 
 /** Guesses the device from the browser's user agent. */
 export function guessDevice(ua: string, touchPoints = 0): DeviceId {
   if (/iPhone|iPod/.test(ua)) return 'iphone';
+  if (/Android/.test(ua)) return 'android';
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'ipad';
   if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
   return 'windows';

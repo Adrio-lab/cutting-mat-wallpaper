@@ -17,6 +17,20 @@
   {:else if name === 'iphone'}
     <rect x="14" y="4" width="20" height="40" rx="5" />
     <path d="M21 8.5h6" />
+  {:else if name === 'android'}
+    <rect x="14" y="4" width="20" height="40" rx="3" />
+    <circle cx="24" cy="8.5" r="0.9" />
+  {:else if name === 'mobile'}
+    <rect x="9" y="8" width="17" height="34" rx="4" />
+    <path d="M30 10.5a4 4 0 0 1 3-1.5h3a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4h-3a4 4 0 0 1-3-1.5" />
+  {:else if name === 'copy'}
+    <rect x="16" y="16" width="22" height="24" rx="3" />
+    <path d="M32 16v-4a3 3 0 0 0-3-3H13a3 3 0 0 0-3 3v18a3 3 0 0 0 3 3h3" />
+  {:else if name === 'btc'}
+    <path d="M17 12h10a6 6 0 0 1 0 12H17zM17 24h12a6 6 0 0 1 0 12H17zM17 12v24M21 8v4M27 8v4M21 36v4M27 36v4" />
+  {:else if name === 'paypal'}
+    <path d="M16 38l5-28h10a7 7 0 0 1 0 14h-8l-3 14z" />
+    <path d="M21 42l1.2-5" />
   {:else if name === 'back'}
     <path d="M28 12L16 24l12 12" />
   {:else if name === 'plus'}

@@ -36,6 +36,12 @@ export function evenSize(v: number): number {
   return c - (c % 2);
 }
 
+/** Custom phone sizes: whole and within limits, odd allowed (many phones have odd widths). */
+export function wholeSize(v: number): number {
+  const n = Math.round(Number.isFinite(v) ? v : MIN_SIDE);
+  return Math.min(MAX_SIDE, Math.max(MIN_SIDE, n));
+}
+
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /** "W X H ASPECT RATIO" when the ratio is short and readable, otherwise the size in pixels. */
@@ -58,8 +64,9 @@ export interface Profile {
 export const PROFILES: Profile[] = [
   { id: 'windows', name: 'Windows (barra sotto)', top: 0, bottom: 0.045 },
   { id: 'macos', name: 'macOS (barra sopra, dock sotto)', top: 0.035, bottom: 0.08 },
-  { id: 'ipad', name: 'iPad (orologio sopra, dock sotto)', top: 0.03, bottom: 0.12 },
+  { id: 'ipad', name: 'iPad (orologio sopra, dock sotto)', top: 0.035, bottom: 0.12 },
   { id: 'iphone', name: 'iPhone (orologio grande sopra, dock sotto)', top: 0.55, bottom: 0.25 },
+  { id: 'android', name: 'Android (orologio sopra, dock sotto)', top: 0.55, bottom: 0.25 },
   { id: 'none', name: 'Nessuno', top: 0, bottom: 0 },
   { id: 'custom', name: 'Personalizzato', top: 0, bottom: 0 },
 ];
