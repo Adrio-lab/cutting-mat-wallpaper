@@ -13,6 +13,13 @@
   import Logo from './steps/Logo.svelte';
   import Screen from './steps/Screen.svelte';
 
+  /** back: from iPhone/Android to the four choices, from the first step to the landing screen, else one step */
+  function back() {
+    if (app.step > 0) go(app.step - 1);
+    else if (app.phones) app.phones = false;
+    else app.intro = true;
+  }
+
   let ready = $state(false);
 
   // every change is kept in this browser
@@ -50,7 +57,7 @@
   <Intro oncreate={() => { app.intro = false; go(0); }} />
 {:else}
 <header>
-  <button class="back" onclick={() => (app.step === 0 ? (app.intro = true) : go(app.step - 1))} aria-label="Indietro">
+  <button class="back" onclick={back} aria-label="Indietro">
     <Icon name="back" size={22} />
   </button>
   <div class="progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={app.step + 1}>

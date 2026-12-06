@@ -39,6 +39,8 @@ export const app = $state({
   step: start.shared ? STEPS.length - 1 : 0,
   /** the landing screen, before the five steps (skipped when a share link is opened) */
   intro: !start.shared,
+  /** first step: "Mobile" picked, so iPhone and Android take the place of the four choices */
+  phones: false,
   userLogo: null as LogoImage | null,
   userLogoName: '',
   /** the same logo as SVG text, for the small previews */
