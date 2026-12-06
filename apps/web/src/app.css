@@ -44,6 +44,12 @@ button:active:not(:disabled) { transform: scale(0.98); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 .primary { background: var(--ink); color: var(--canvas); padding: 14px 22px; min-height: 52px; font-size: 17px; }
 .ghost { background: var(--surface-soft); padding: 14px 22px; min-height: 52px; }
+/* every button that moves to the next screen looks the same: full width, black, tall */
+.next {
+  display: block; width: 100%; min-height: 60px; padding: 16px 24px; background: var(--ink); color: var(--canvas);
+  font-size: 18px; font-weight: 540; letter-spacing: -0.1px; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.next:hover { transform: translateY(-1px); }
 .text { background: none; padding: 6px 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
 
 .seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 50px; background: var(--surface-soft); width: fit-content; }

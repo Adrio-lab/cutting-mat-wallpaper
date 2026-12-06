@@ -37,6 +37,8 @@ export const app = $state({
   settings: start.settings,
   /** 0..4; a share link opens on the last step, to show the result first */
   step: start.shared ? STEPS.length - 1 : 0,
+  /** the landing screen, before the five steps (skipped when a share link is opened) */
+  intro: !start.shared,
   userLogo: null as LogoImage | null,
   userLogoName: '',
   /** the same logo as SVG text, for the small previews */

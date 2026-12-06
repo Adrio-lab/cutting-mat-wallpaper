@@ -65,7 +65,7 @@
   </div>
 {/if}
 
-<button class="primary" onclick={() => go(4)}>Continua</button>
+<button class="next" onclick={() => go(4)}>Continua</button>
 
 <style>
   .swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; }

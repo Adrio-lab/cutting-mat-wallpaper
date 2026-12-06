@@ -9,6 +9,7 @@
   import Color from './steps/Color.svelte';
   import Device from './steps/Device.svelte';
   import Done from './steps/Done.svelte';
+  import Intro from './steps/Intro.svelte';
   import Logo from './steps/Logo.svelte';
   import Screen from './steps/Screen.svelte';
 
@@ -37,6 +38,7 @@
       if (!shared) return;
       history.replaceState(null, '', location.pathname + location.search);
       app.settings = shared;
+      app.intro = false;
       go(STEPS.length - 1);
     };
     window.addEventListener('hashchange', onHash);
@@ -44,8 +46,11 @@
   });
 </script>
 
+{#if app.intro}
+  <Intro oncreate={() => { app.intro = false; go(0); }} />
+{:else}
 <header>
-  <button class="back" onclick={() => go(app.step - 1)} disabled={app.step === 0} aria-label="Indietro">
+  <button class="back" onclick={() => (app.step === 0 ? (app.intro = true) : go(app.step - 1))} aria-label="Indietro">
     <Icon name="back" size={22} />
   </button>
   <div class="progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={app.step + 1}>
@@ -67,6 +72,7 @@
     </div>
   {/key}
 </main>
+{/if}
 
 <style>
   header { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 16px; padding: 16px 24px; max-width: 880px; margin: 0 auto; }
@@ -74,7 +80,6 @@
     width: 44px; height: 44px; border-radius: 9999px; background: var(--surface-soft); color: var(--ink);
     display: grid; place-items: center; padding: 0; transition: opacity 0.2s, transform 0.2s;
   }
-  .back:disabled { opacity: 0; pointer-events: none; }
   .back:hover { transform: translateX(-2px); }
   .progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .progress span { height: 4px; border-radius: 50px; background: var(--hairline); position: relative; overflow: hidden; }

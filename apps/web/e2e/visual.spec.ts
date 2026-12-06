@@ -119,10 +119,12 @@ test('the wizard walks from device to download', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await expect(page.getByRole('img', { name: 'BooStudio' })).toBeVisible();
+  await page.getByRole('button', { name: 'Crea', exact: true }).click();
   await page.getByRole('button', { name: /Mac/ }).click();
   await page.getByLabel('Modello').selectOption('mbp16');
   await expect(page.getByText('3456 × 2234')).toBeVisible();
-  await page.getByRole('button', { name: 'Sì, continua' }).click();
+  await page.getByRole('button', { name: 'Continua' }).click();
   await expect(page.getByRole('heading', { name: 'Il tuo logo' })).toBeVisible();
   await page.getByRole('button', { name: 'Continua' }).click();
   await expect(page.getByRole('heading', { name: 'Il colore' })).toBeVisible();
@@ -132,6 +134,11 @@ test('the wizard walks from device to download', async ({ page }) => {
   // back goes one step back
   await page.getByRole('button', { name: 'Indietro' }).click();
   await expect(page.getByRole('heading', { name: 'Il colore' })).toBeVisible();
+  // and from the first step, back to the landing screen
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(page.getByRole('heading', { name: 'Per quale dispositivo?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(page.getByRole('heading', { name: 'Crea il tuo Cutting Mat' })).toBeVisible();
 });
 
 test('a share link restores the settings', async ({ page, browser }) => {

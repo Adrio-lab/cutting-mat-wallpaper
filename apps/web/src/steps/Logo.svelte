@@ -151,7 +151,7 @@
       <label class:on={app.settings.logoSide === 'right'}><input type="radio" value="right" bind:group={s.logoSide} />A destra</label>
     </div>
   {/if}
-  <button class="primary" onclick={() => go(3)}>Continua</button>
+  <button class="next" onclick={() => go(3)}>Continua</button>
 {/if}
 
 <style>

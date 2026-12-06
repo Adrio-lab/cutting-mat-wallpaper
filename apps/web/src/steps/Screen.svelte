@@ -70,7 +70,7 @@
   <strong>{sizeText(screen.width, screen.height)}</strong>
   <span>Sono corrette?</span>
 </div>
-<button class="primary" onclick={() => go(2)}>Sì, continua</button>
+<button class="next" onclick={() => go(2)}>Continua</button>
 
 <style>
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
