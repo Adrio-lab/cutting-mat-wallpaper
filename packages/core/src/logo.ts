@@ -34,14 +34,17 @@ export const MAX_LOGO_ASPECT = 2.5;
 export const logoAspect = (logo?: LogoImage): number =>
   logo ? Math.min(MAX_LOGO_ASPECT, Math.max(0.2, logo.aspect)) : 1;
 
+/** Size in pixels at which a logo is drawn in a box `h` pixels tall (fitted, proportions kept). */
+export function maskSize(aspect: number, h: number): { boxW: number; boxH: number; w: number; h: number } {
+  const boxW = Math.round(h * Math.min(MAX_LOGO_ASPECT, Math.max(0.2, aspect)));
+  const boxH = Math.round(h);
+  const k = Math.min(boxW / aspect, boxH);
+  return { boxW, boxH, w: Math.max(1, Math.round(k * aspect)), h: Math.max(1, Math.round(k)) };
+}
+
 /** Draws the image as a single-colour shape: its alpha, filled with the foreground. */
 export function drawMask(ctx: CanvasRenderingContext2D, img: LogoImage, x: number, y: number, h: number, t: Theme): void {
-  const boxW = Math.round(h * logoAspect(img));
-  const boxH = Math.round(h);
-  // fit the image inside the box, keeping its proportions
-  const k = Math.min(boxW / img.aspect, boxH);
-  const w = Math.max(1, Math.round(k * img.aspect));
-  const hh = Math.max(1, Math.round(k));
+  const { boxW, boxH, w, h: hh } = maskSize(img.aspect, h);
   const tmp = new OffscreenCanvas(w, hh);
   const c = tmp.getContext('2d')!;
   c.imageSmoothingQuality = 'high';

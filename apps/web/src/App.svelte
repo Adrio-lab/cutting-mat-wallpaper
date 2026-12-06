@@ -1,7 +1,8 @@
 <script lang="ts">
   import {
-    createLayers,
+    decodeShare,
     DEFAULT_SETTINGS,
+    encodeShare,
     evenSize,
     FORMATS,
     loadSettings,
@@ -9,14 +10,14 @@
     MIN_SIDE,
     PROFILES,
     parseHex,
-    renderMat,
     resolveSettings,
     type LogoImage,
     type Settings,
   } from '@cmw/core';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { LogoError, pickFile, type Picked, svgToLogo, traceRaster } from './logo-import';
   import { deleteLogo, loadLogo, saveLogo } from './logo-store';
+  import { Renderer, type RenderRequest } from './renderer';
 
   const presets = ['#C9540F', '#1D7A55', '#1F3A5F', '#111111', '#E8E2D6', '#FFE600'];
 
@@ -29,6 +30,12 @@
   const STORE = 'cmw-settings';
 
   function readSaved(): Settings {
+    // a share link wins over what this browser had saved
+    const shared = decodeShare(location.hash);
+    if (shared) {
+      history.replaceState(null, '', location.pathname + location.search);
+      return shared;
+    }
     try {
       const raw = localStorage.getItem(STORE);
       return loadSettings(raw ? JSON.parse(raw) : null);
@@ -39,7 +46,10 @@
 
   let canvas: HTMLCanvasElement;
   let settings = $state<Settings>(readSaved());
-  let hexInput = $state(readSaved().background);
+  let hexInput = $state(untrack(() => settings.background));
+  const renderer = new Renderer();
+  let downloading = $state(false);
+  let shareMsg = $state('');
   let error = $state('');
 
   const resolved = $derived(resolveSettings(settings));
@@ -61,6 +71,19 @@
     settings.showLogo = v !== 'none';
     if (v !== 'none') settings.logoSide = v;
   }
+
+  // a share link pasted into a tab where the app is already open
+  onMount(() => {
+    const onHash = () => {
+      const shared = decodeShare(location.hash);
+      if (!shared) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      settings = shared;
+      hexInput = shared.background;
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  });
 
   onMount(async () => {
     const saved = await loadLogo();
@@ -147,28 +170,49 @@
     }
   });
 
-  // draw: wait for the fonts needed by the current text, then render
-  let job = 0;
-  $effect(() => {
+  /** Everything a render needs. The fonts are loaded first (the main-thread fallback draws with them). */
+  async function request(): Promise<RenderRequest> {
     const r = resolved;
-    const { width: w, height: h, reserve } = r.screen;
     const logoImage = settings.logo === 'custom' && userLogo ? userLogo : undefined;
-    const id = ++job;
     const text = [...r.content.title, ...r.content.caption, ...r.content.label].join(' ');
-    Promise.all([
+    await Promise.all([
       document.fonts.load('400 92px Newsreader', r.content.title.join(' ') || 'A'),
       document.fonts.load('400 20px Inter', text + ' 0123456789°'),
       document.fonts.load('500 14px Inter', '0123456789 cm in'),
-    ]).then(() => {
-      if (id !== job) return; // a newer change already started
-      try {
-        renderMat(canvas, { width: w, height: h, reserve, theme: r.theme, layers: createLayers({ ...r.content, logoImage }) });
+    ]);
+    const { width, height, reserve } = r.screen;
+    return { width, height, reserve, theme: r.theme, content: { ...r.content, logoImage } };
+  }
+
+  const TOO_SMALL = 'Con questa misura e con queste barre il tappetino non ci sta: riduci lo spazio libero o aumenta la risoluzione.';
+
+  // preview: rendered at full size (in a worker when possible), then shown scaled down
+  $effect(() => {
+    void resolved;
+    void userLogo;
+    request()
+      .then((req) => renderer.preview(req))
+      .then((bitmap) => {
+        if (!bitmap) return; // a newer change replaced this one
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        (canvas.getContext('bitmaprenderer') as ImageBitmapRenderingContext).transferFromImageBitmap(bitmap);
         error = '';
-      } catch {
-        error = 'Con questa misura e con queste barre il tappetino non ci sta: riduci lo spazio libero o aumenta la risoluzione.';
-      }
-    });
+      })
+      .catch(() => {
+        error = TOO_SMALL;
+      });
   });
+
+  async function copyShareLink() {
+    const url = location.origin + location.pathname + encodeShare(settings);
+    try {
+      await navigator.clipboard.writeText(url);
+      shareMsg = 'Link copiato. Chi lo apre vede le tue impostazioni (il logo personale non è incluso).';
+    } catch {
+      shareMsg = url;
+    }
+  }
 
   function setBackground(hex: string) {
     const ok = parseHex(hex);
@@ -194,15 +238,21 @@
     hexInput = settings.background;
   }
 
-  function download() {
-    canvas.toBlob((blob) => {
-      if (!blob) return;
+  async function download() {
+    downloading = true;
+    try {
+      const req = await request();
+      const blob = await renderer.png(req);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `cutting-mat-${screen.width}x${screen.height}.png`;
+      a.download = `cutting-mat-${req.width}x${req.height}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }, 'image/png');
+    } catch {
+      error = TOO_SMALL;
+    } finally {
+      downloading = false;
+    }
   }
 
   const ratioText = $derived(resolved.pick.ratio.toFixed(2).replace('.', ',') + ':1');
@@ -403,7 +453,11 @@
 
     <section>
       <h2>Scarica</h2>
-      <button class="primary" onclick={download} disabled={!!error}>Scarica PNG {screen.width} × {screen.height}</button>
+      <button class="primary" onclick={download} disabled={!!error || downloading}>
+        {downloading ? 'Preparo il PNG…' : `Scarica PNG ${screen.width} × ${screen.height}`}
+      </button>
+      <button class="ghost" onclick={copyShareLink}>Copia link di condivisione</button>
+      {#if shareMsg}<p class="hint share">{shareMsg}</p>{/if}
       <button class="ghost" onclick={reset}>Ripristina i valori iniziali</button>
     </section>
   </aside>
@@ -486,6 +540,7 @@
     -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }
   input[type='range'] { width: 100%; accent-color: var(--ink); }
   .ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+  .share { word-break: break-all; }
   .note { font-size: 14px; font-weight: 330; margin: 0; }
   @media (max-width: 800px) {
     .app { grid-template-columns: 1fr; }
