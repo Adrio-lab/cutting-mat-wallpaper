@@ -59,6 +59,7 @@ export const PROFILES: Profile[] = [
   { id: 'windows', name: 'Windows (barra sotto)', top: 0, bottom: 0.045 },
   { id: 'macos', name: 'macOS (barra sopra, dock sotto)', top: 0.035, bottom: 0.08 },
   { id: 'ipad', name: 'iPad (orologio sopra, dock sotto)', top: 0.03, bottom: 0.12 },
+  { id: 'iphone', name: 'iPhone (orologio grande sopra, dock sotto)', top: 0.55, bottom: 0.25 },
   { id: 'none', name: 'Nessuno', top: 0, bottom: 0 },
   { id: 'custom', name: 'Personalizzato', top: 0, bottom: 0 },
 ];

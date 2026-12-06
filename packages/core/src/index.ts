@@ -12,3 +12,4 @@ export * from './logo';
 export * from './mask';
 export { logoBox } from './title';
 export * from './share';
+export * from './devices';

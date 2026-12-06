@@ -1,5 +1,6 @@
 import { type ContrastLevel, contrast, type Pick, parseHex, pickForeground, toHex } from './color';
 import type { Content } from './defaults';
+import { deviceOf } from './devices';
 import { evenSize, FORMATS, type Reserve, ratioLabel, reserveFor } from './screens';
 import { splitLines } from './text';
 import type { Theme } from './theme';
@@ -26,7 +27,7 @@ export interface Settings {
   resolution: string;
   customWidth: number;
   customHeight: number;
-  /** system profile id (see PROFILES); the reserve fields are used only by 'custom', in pixels */
+  /** no longer chosen by hand: the device decides (kept so old saves still load) */
   profile: string;
   reserveTop: number;
   reserveBottom: number;
@@ -34,6 +35,10 @@ export interface Settings {
   logoSide: 'right' | 'left';
   /** 'boo' = default logo; 'custom' = the logo saved in this browser */
   logo: 'boo' | 'custom';
+  /** the device chosen first: mac, windows, ipad, iphone. `format` is then a model or ratio of that device */
+  device: string;
+  /** iPad only */
+  orientation: 'landscape' | 'portrait';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,25 +60,33 @@ export const DEFAULT_SETTINGS: Settings = {
   reserveBottom: 0,
   logoSide: 'right',
   logo: 'boo',
+  device: 'windows',
+  orientation: 'landscape',
 };
 
 export interface Screen { width: number; height: number; reserve: Reserve; ratio: string }
 
 /** Turns the saved choices into a valid size; unknown formats or sizes fall back to the first preset. */
 export function resolveScreen(s: Settings): Screen {
-  const format = FORMATS.find((f) => f.id === s.format) ?? FORMATS[0];
+  const device = deviceOf(s.device);
   let width: number;
   let height: number;
-  if (format.id === 'custom') {
+  let label = '';
+  if (s.format === 'custom' && device.custom) {
     width = evenSize(s.customWidth);
     height = evenSize(s.customHeight);
   } else {
-    const size = format.sizes.find((z) => `${z.w}x${z.h}` === s.resolution) ?? format.sizes[0];
+    const option = device.options.find((o) => o.id === s.format) ?? device.options[0];
+    const size = option.sizes.find((z) => `${z.w}x${z.h}` === s.resolution) ?? option.sizes[0];
     width = size.w;
     height = size.h;
+    label = option.label;
   }
-  const reserve = reserveFor(s.profile, width, height, { top: s.reserveTop, bottom: s.reserveBottom });
-  return { width, height, reserve, ratio: format.ratio || ratioLabel(width, height) };
+  if (device.rotatable && (s.orientation === 'portrait') !== height > width) [width, height] = [height, width];
+  const reserve = reserveFor(device.profile, width, height);
+  // a known monitor size gets its usual name ("21 X 9"), not the exact fraction ("43 X 18")
+  const known = FORMATS.find((f) => !f.id.startsWith('ipad') && f.sizes.some((z) => z.w === width && z.h === height));
+  return { width, height, reserve, ratio: label || known?.ratio || ratioLabel(width, height) };
 }
 
 export interface Resolved { theme: Theme; content: Content; pick: Pick; screen: Screen }

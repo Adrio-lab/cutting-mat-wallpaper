@@ -6,25 +6,30 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { type Layout, type Rect, reserveFor, solveLayout } from '@cmw/core';
+import { DEFAULT_SETTINGS, encodeShare, type Layout, type Rect, resolveSettings, type Settings, solveLayout } from '@cmw/core';
 
-const CASES: [format: string, resolution: string, profile: string][] = [
-  ['16:9', '1920x1080', 'windows'],
-  ['16:9', '2560x1440', 'windows'],
-  ['16:9', '3840x2160', 'windows'],
-  ['16:10', '2880x1800', 'macos'],
-  ['21:9', '3440x1440', 'windows'],
-  ['32:9', '5120x1440', 'windows'],
-  ['3:2', '2256x1504', 'none'],
-  ['ipad-portrait', '1640x2360', 'ipad'],
+/** [device, model or ratio, resolution, orientation] */
+const CASES: [string, string, string, 'landscape' | 'portrait'][] = [
+  ['windows', '16:9', '1920x1080', 'landscape'],
+  ['windows', '16:9', '2560x1440', 'landscape'],
+  ['windows', '16:9', '3840x2160', 'landscape'],
+  ['windows', '21:9', '3440x1440', 'landscape'],
+  ['windows', '32:9', '5120x1440', 'landscape'],
+  ['mac', 'mbp14', '3024x1964', 'landscape'],
+  ['mac', 'external', '3440x1440', 'landscape'],
+  ['ipad', 'ipad-pro13', '2752x2064', 'portrait'],
+  ['iphone', 'iphone-16', '1179x2556', 'portrait'],
 ];
 
-async function download(page: Page, format: string, resolution: string, profile: string): Promise<PNG> {
-  await page.getByLabel('Formato').selectOption(format);
-  await page.getByLabel('Risoluzione').selectOption(resolution);
-  await page.getByLabel('Sistema').selectOption(profile);
+const settingsFor = ([device, format, resolution, orientation]: (typeof CASES)[number]): Settings =>
+  ({ ...DEFAULT_SETTINGS, device, format, resolution, orientation });
+
+/** A share link opens the app on the last step; from there, download the PNG. */
+async function download(page: Page, s: Settings): Promise<PNG> {
+  await page.goto('/' + encodeShare(s));
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Scarica PNG/ }).click()]);
-  expect(file.suggestedFilename()).toBe(`cutting-mat-${resolution}.png`);
+  const { width, height } = resolveSettings(s).screen;
+  expect(file.suggestedFilename()).toBe(`cutting-mat-${width}x${height}.png`);
   return PNG.sync.read(readFileSync(await file.path()));
 }
 
@@ -79,16 +84,14 @@ function runs(png: PNG, l: Layout, fg: number, pts: [number, number][]): Map<num
   return out;
 }
 
-for (const [format, resolution, profile] of CASES) {
-  test(`${format} ${resolution} ${profile}: exact size, 1 px and 4 px lines only`, async ({ page }) => {
-    await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    const png = await download(page, format, resolution, profile);
-    const [w, h] = resolution.split('x').map(Number);
+for (const c of CASES) {
+  test(`${c.join(' ')}: exact size, 1 px and 4 px lines only`, async ({ page }) => {
+    const s = settingsFor(c);
+    const png = await download(page, s);
+    const { width: w, height: h, reserve } = resolveSettings(s).screen;
     expect([png.width, png.height]).toEqual([w, h]);
 
-    const l = solveLayout(w, h, reserveFor(profile, w, h));
+    const l = solveLayout(w, h, reserve);
     const i = (l.top * png.width + l.left) * 4; // the frame corner is always foreground
     const fg = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
 
@@ -101,8 +104,8 @@ for (const [format, resolution, profile] of CASES) {
       for (let x = l.left; x < l.left + l.cols * l.cell; x++) pts.push([x, y]);
       add(runs(png, l, fg, pts));
     }
-    for (let c = 1; c < l.cols; c += 3) {
-      const x = l.left + c * l.cell + Math.round(l.cell / 4);
+    for (let k = 1; k < l.cols; k += 3) {
+      const x = l.left + k * l.cell + Math.round(l.cell / 4);
       const pts: [number, number][] = [];
       for (let y = l.top; y < l.top + l.rows * l.cell; y++) pts.push([x, y]);
       add(runs(png, l, fg, pts));
@@ -112,24 +115,41 @@ for (const [format, resolution, profile] of CASES) {
   });
 }
 
-test('a share link restores the settings', async ({ page, browser }) => {
+test('the wizard walks from device to download', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Formato').selectOption('21:9');
-  await page.getByLabel('Risoluzione').selectOption('3440x1440');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: /Mac/ }).click();
+  await page.getByLabel('Modello').selectOption('mbp16');
+  await expect(page.getByText('3456 × 2234')).toBeVisible();
+  await page.getByRole('button', { name: 'Sì, continua' }).click();
+  await expect(page.getByRole('heading', { name: 'Il tuo logo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continua' }).click();
+  await expect(page.getByRole('heading', { name: 'Il colore' })).toBeVisible();
+  await page.getByRole('button', { name: 'Colore #1D7A55' }).click();
+  await page.getByRole('button', { name: 'Continua' }).click();
+  await expect(page.getByRole('button', { name: /Scarica PNG/ })).toBeVisible();
+  // back goes one step back
+  await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(page.getByRole('heading', { name: 'Il colore' })).toBeVisible();
+});
+
+test('a share link restores the settings', async ({ page, browser }) => {
+  await page.goto('/' + encodeShare({ ...DEFAULT_SETTINGS, device: 'windows', format: '21:9', resolution: '3440x1440' }));
   await page.evaluate(() => {
     (window as unknown as { copied: string }).copied = '';
     navigator.clipboard.writeText = async (t: string) => {
       (window as unknown as { copied: string }).copied = t;
     };
   });
-  await page.getByRole('button', { name: 'Copia link di condivisione' }).click();
+  await page.getByRole('button', { name: /Copia link/ }).click();
   const link = await page.evaluate(() => (window as unknown as { copied: string }).copied);
   expect(link).toContain('#s=');
   // a fresh browser profile: nothing saved, only the link
   const fresh = await browser.newContext();
   const other = await fresh.newPage();
   await other.goto(link);
-  await expect(other.getByRole('button', { name: /Scarica PNG 3440 × 1440/ })).toBeVisible();
+  await expect(other.getByText('3440 × 1440')).toBeVisible();
   expect(other.url()).not.toContain('#s=');
   await fresh.close();
 });

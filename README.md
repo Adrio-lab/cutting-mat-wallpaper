@@ -3,7 +3,8 @@
 Web app gratuita e open source per creare sfondi desktop a tappetino da taglio.
 
 - Colori con controllo del contrasto, testi, unità in cm o pollici
-- Formati 16:9, 16:10, 21:9, 32:9, 3:2, iPad e misure personalizzate, con lo spazio per barre e dock di Windows, macOS e iPad
+- Percorso guidato in 5 passi: dispositivo (Mac, Windows, iPad, iPhone), schermo, logo, colore, download
+- Riconosce lo schermo che stai usando e propone modello e risoluzione; lascia libere barre, dock e orologio
 - Il tuo logo (SVG, PNG o JPG), convertito e salvato solo nel tuo browser
 - Link di condivisione con tutte le impostazioni
 - PNG alla risoluzione esatta del tuo schermo, linee nitide al pixel

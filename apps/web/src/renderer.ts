@@ -4,6 +4,7 @@
  */
 import { type Content, logoBox, maskSize, type Reserve, renderMat, solveLayout, type Theme, createLayers } from '@cmw/core';
 import type { RenderJob, RenderReply } from './render.worker';
+import { type LogoImage, resolveSettings, type Settings } from '@cmw/core';
 
 export interface RenderRequest {
   width: number;
@@ -134,3 +135,19 @@ export class Renderer {
     );
   }
 }
+
+/** Everything a render needs. The fonts are loaded first: the main-thread fallback draws with them. */
+export async function buildRequest(settings: Settings, userLogo: LogoImage | null): Promise<RenderRequest> {
+  const r = resolveSettings(settings);
+  const logoImage = settings.logo === 'custom' && userLogo ? userLogo : undefined;
+  const text = [...r.content.title, ...r.content.caption, ...r.content.label].join(' ');
+  await Promise.all([
+    document.fonts.load('400 92px Newsreader', r.content.title.join(' ') || 'A'),
+    document.fonts.load('400 20px Inter', text + ' 0123456789°'),
+    document.fonts.load('500 14px Inter', '0123456789 cm in'),
+  ]);
+  const { width, height, reserve } = r.screen;
+  return { width, height, reserve, theme: r.theme, content: { ...r.content, logoImage } };
+}
+
+export const renderer = new Renderer();

@@ -27,7 +27,7 @@ describe('solveLayout', () => {
     expect([l.cell, l.cols, l.rows, l.left, l.top, l.bottom]).toEqual([50, 49, 25, 55, 55, 135]);
   });
 
-  it('rejects odd sizes', () => {
-    expect(() => solveLayout(1921, 1080)).toThrow();
+  it('rejects sizes that are not whole pixels', () => {
+    expect(() => solveLayout(1920.5, 1080)).toThrow();
   });
 });

@@ -79,7 +79,8 @@ export function planBoxes(cols: number, rows: number): { boxes: Boxes; majorCol:
 function fit(width: number, height: number, cell: number, reserve: Reserve): Layout | null {
   const side = Math.ceil((11 * cell) / 10); // room for the ruler numbers
   const cols = oddFloor((width - 2 * side) / cell);
-  const left = (width - cols * cell) / 2;
+  // odd widths (some iPhones) leave the extra pixel on the right
+  const left = Math.floor((width - cols * cell) / 2);
   const top = left + reserve.top;
   const needBottom = Math.ceil((14 * cell) / 10) + reserve.bottom; // ticks and numbers below, then the taskbar
   const rows = oddFloor((height - top - needBottom) / cell);
@@ -97,8 +98,8 @@ const waste = (l: Layout) => {
 };
 
 export function solveLayout(width: number, height: number, reserve?: Reserve): Layout {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width % 2 || height % 2) {
-    throw new Error('width and height must be even integers');
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw new Error('width and height must be whole pixels');
   }
   const r = reserve ?? reserveFor('windows', width, height);
   const preset = r.id === 'windows' ? PRESETS[`${width}x${height}`] : undefined;
