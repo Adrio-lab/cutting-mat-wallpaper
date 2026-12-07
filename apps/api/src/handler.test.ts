@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker, { type Env, MAX_IMAGE_BYTES, StickerQuota } from './index';
+import { type Env, MAX_IMAGE_BYTES } from './handler';
+import worker, { StickerQuota } from './index';
 import { STICKER_PROMPT } from './prompt';
 import { QuotaCounter, type QuotaStorage, today, visitorId } from './quota';
 
@@ -14,7 +15,7 @@ function memory(): QuotaStorage {
 }
 
 function env(over: Partial<Env> = {}): Env {
-  const quota = new StickerQuota({ storage: memory() });
+  const quota = new StickerQuota({ storage: memory() }, {});
   return {
     OPENAI_API_KEY: 'sk-test',
     STICKER_QUOTA: {
@@ -105,6 +106,9 @@ describe('POST /api/stickers', () => {
     await call(post([png()], {}, '1.1.1.1'), small);
     await call(post([png()], {}, '2.2.2.2'), small);
     expect(await error(await call(post([png()], {}, '3.3.3.3'), small))).toBe('total');
+    // 0 turns generation off; nonsense falls back to the default
+    expect(await error(await call(post([png()]), env({ DAILY_LIMIT_TOTAL: '0' })))).toBe('total');
+    expect((await call(post([png()]), env({ DAILY_LIMIT_TOTAL: 'tanti' }))).status).toBe(200);
   });
 
   it('gives the generation back when OpenAI fails, and never shows its message', async () => {
