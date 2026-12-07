@@ -5,6 +5,7 @@ import { labelLayer } from './label';
 import type { Layer } from './layer';
 import type { LogoImage, LogoSide } from './logo';
 import { rulersLayer } from './rulers';
+import { type PlacedSticker, stickersLayer } from './stickers';
 import { logoLayer, titleLayer } from './title';
 
 export interface Content {
@@ -15,6 +16,8 @@ export interface Content {
   /** the user's logo, already decoded; absent = Boo */
   logoImage?: LogoImage;
   unit: 'cm' | 'in';
+  /** stickers on their slots (absent = none) */
+  stickers?: PlacedSticker[];
 }
 
 export const DEFAULT_CONTENT: Content = {
@@ -42,5 +45,7 @@ export function createLayers(c: Content = DEFAULT_CONTENT): Layer[] {
     logoLayer({ side: c.logo, image: c.logoImage }),
     captionLayer({ lines: c.caption }),
     labelLayer({ lines: c.label }),
+    // last: stickers are stuck on top of everything
+    ...(c.stickers?.length ? [stickersLayer(c.stickers)] : []),
   ];
 }
