@@ -17,7 +17,7 @@ export interface RenderRequest {
 }
 
 export interface StickerOnMat {
-  slot: number;
+  slot: string;
   png: Blob;
   width: number;
   height: number;

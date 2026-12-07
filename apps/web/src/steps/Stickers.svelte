@@ -7,7 +7,7 @@
   import { app, go } from '../wizard.svelte';
   import Icon from '../Icon.svelte';
   import { MAX_IMAGES, type Sticker } from '../stickers';
-  import { slotCount, stickers } from '../sticker-state.svelte';
+  import { placesOf, stickers } from '../sticker-state.svelte';
   import { startDrag } from '../drag';
 
   let files = $state<{ file: File; url: string }[]>([]);
@@ -19,8 +19,19 @@
   let open = $state<Sticker | null>(null);
 
   const phase = $derived(stickers.making !== null ? 'making' : fresh || !stickers.list.length ? 'pick' : 'tray');
-  const slots = $derived(slotCount(app.settings));
-  const used = $derived(stickers.placed.slice(0, slots).filter(Boolean).length);
+  const places = $derived(placesOf(app.settings));
+  const used = $derived(stickers.onMat(places.all).length);
+
+  // when the stickers arrive, the empty places on the mat show for a moment
+  $effect(() => {
+    if (phase !== 'tray') return;
+    stickers.hint = true;
+    const t = setTimeout(() => (stickers.hint = false), 2800);
+    return () => {
+      clearTimeout(t);
+      stickers.hint = false;
+    };
+  });
 
   function add(list: FileList | undefined | null) {
     if (!list) return;
@@ -74,16 +85,16 @@
   }
   function stick() {
     if (!open) return;
-    const free = Array.from({ length: slots }, (_, i) => i).find((i) => !stickers.placed[i]);
-    if (free !== undefined) stickers.place(open.id, free);
+    const free = places.suggested.find((k) => !stickers.placed[k]);
+    if (free) stickers.place(open.id, free);
     dialog.close();
   }
   function unstick() {
     if (open) stickers.remove(open.id);
     dialog.close();
   }
-  const openSlot = $derived(open ? stickers.slotOf(open.id) : -1);
-  const full = $derived(used >= slots);
+  const openSlot = $derived(open ? stickers.slotOf(open.id, places.all) : null);
+  const full = $derived(used >= places.all.size);
 </script>
 
 <input bind:this={input} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/heic,image/*"
@@ -146,17 +157,18 @@
 
   <div class="tray" data-tray class:drop={stickers.dragging?.from != null} class:over={stickers.over === 'tray'}>
     {#each stickers.list as s, i (s.id)}
-      {@const on = stickers.slotOf(s.id) >= 0 && stickers.slotOf(s.id) < slots}
+      {@const at = stickers.slotOf(s.id, places.all)}
+      {@const on = at !== null}
       <button class="sticker" class:on class:away={stickers.dragging?.id === s.id} data-tray-item={s.id} style:--i={i}
         aria-label={on ? 'Adesivo sul tappetino' : 'Adesivo'}
-        onpointerdown={(e) => startDrag(e, s.id, stickers.url(s), on ? stickers.slotOf(s.id) : null, () => show(s))}>
+        onpointerdown={(e) => startDrag(e, s.id, stickers.url(s), at, () => show(s))}>
         <img src={stickers.url(s)} alt="" draggable="false" />
         {#if on}<span class="tick"><Icon name="check" size={12} /></span>{/if}
       </button>
     {/each}
     {#if stickers.dragging?.from != null}<span class="release">Rilascia qui per staccarlo</span>{/if}
   </div>
-  <p class="count">{used} di {slots} posti occupati</p>
+  <p class="count">{used === 0 ? 'Nessun adesivo sul tappetino' : used === 1 ? '1 adesivo sul tappetino' : `${used} adesivi sul tappetino`}</p>
 
   <button class="next" onclick={() => go(5)}>Continua</button>
   <div class="links">
@@ -168,7 +180,7 @@
   {#if open}
     <img src={stickers.url(open)} alt="Adesivo" />
     <div class="row">
-      {#if openSlot >= 0 && openSlot < slots}
+      {#if openSlot !== null}
         <button class="ghost grow" onclick={unstick}>Stacca</button>
       {:else}
         <button class="primary grow" onclick={stick} disabled={full}>{full ? 'Posti tutti occupati' : 'Attacca sul tappetino'}</button>

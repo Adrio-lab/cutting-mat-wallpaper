@@ -22,7 +22,7 @@ export interface RenderJob {
   /** the user's logo, already rasterised at its final size on the main thread */
   logo?: { bitmap: ImageBitmap; aspect: number };
   /** the stickers on their slots, as PNG files */
-  stickers?: { slot: number; png: Blob; width: number; height: number }[];
+  stickers?: { slot: string; png: Blob; width: number; height: number }[];
 }
 
 export type RenderReply =

@@ -8,7 +8,7 @@ import { cellsToPx, type Rect } from './zones';
  */
 export const SLOT_CELLS = 5;
 
-/** A slot, in cells, plus a small fixed tilt so the stickers look stuck on by hand. */
+/** A place, in cells, plus a small fixed tilt so the stickers look stuck on by hand. */
 export interface Slot extends CellRect { tilt: number }
 
 const overlaps = (a: CellRect, b: CellRect) =>
@@ -23,28 +23,44 @@ const dist = (a: CellRect, b: CellRect) => {
 
 const TILTS = [-6, 4, -3, 7, -5, 3];
 
+/** A small fixed tilt for each place, so neighbours never lean the same way. */
+const tiltAt = (col: number, row: number) => TILTS[(Math.floor(col / 5) * 2 + Math.floor(row / 5) * 3) % TILTS.length];
+
+/** A place's name, the same on every layout: where it starts, in cells. */
+export const slotKey = (s: CellRect) => `${s.col},${s.row}`;
+
 /**
- * The slots of a layout: 6 on a landscape mat, 4 on a portrait one (fewer if they do not fit).
- * Chosen far from each other, so the stickers spread over the mat; always the same for the same layout.
+ * Every place a sticker can snap to: the 5x5 squares between major lines that stay clear of the title,
+ * the caption and the label. They never overlap. Reading order: top to bottom, left to right.
  */
-export function stickerSlots(l: Layout): Slot[] {
-  const n = l.cols >= l.rows ? 6 : 4;
+export function freeSlots(l: Layout): Slot[] {
   const s = SLOT_CELLS;
   const boxes = [l.boxes.title, l.boxes.caption, l.boxes.label];
-  const free: CellRect[] = [];
+  const free: Slot[] = [];
   // edges on major lines: columns majorCol + 5k, rows 5k from the bottom
   for (let col = l.majorCol; col + s <= l.cols; col += 5) {
     for (let row = 0; row + s <= l.rows; row += 5) {
       const r = { col, row, w: s, h: s };
-      if (!boxes.some((b) => overlaps(r, b))) free.push(r);
+      if (!boxes.some((b) => overlaps(r, b))) free.push({ ...r, tilt: tiltAt(col, row) });
     }
   }
+  return free.sort((a, b) => b.row - a.row || a.col - b.col);
+}
+
+/**
+ * The suggested places, where "stick it on" puts a sticker: 6 on a landscape mat, 4 on a portrait one
+ * (fewer if they do not fit). Chosen far from each other, so the stickers spread over the mat.
+ */
+export function stickerSlots(l: Layout): Slot[] {
+  const n = l.cols >= l.rows ? 6 : 4;
+  const boxes = [l.boxes.title, l.boxes.caption, l.boxes.label];
+  const free = freeSlots(l);
   if (!free.length) return [];
   // start from the top-right corner, then always take the free slot farthest from the chosen ones and the boxes
   const corner = { col: l.cols, row: l.rows, w: 0, h: 0 };
-  const chosen: CellRect[] = [free.reduce((a, b) => (dist(b, corner) < dist(a, corner) ? b : a))];
+  const chosen: Slot[] = [free.reduce((a, b) => (dist(b, corner) < dist(a, corner) ? b : a))];
   while (chosen.length < n) {
-    let best: CellRect | null = null;
+    let best: Slot | null = null;
     let bestD = -1;
     for (const r of free) {
       if (chosen.includes(r)) continue;
@@ -57,9 +73,7 @@ export function stickerSlots(l: Layout): Slot[] {
     if (!best) break;
     chosen.push(best);
   }
-  // reading order: top to bottom, left to right
-  chosen.sort((a, b) => b.row - a.row || a.col - b.col);
-  return chosen.map((r, i) => ({ ...r, tilt: TILTS[i % TILTS.length] }));
+  return chosen.sort((a, b) => b.row - a.row || a.col - b.col);
 }
 
 /** A slot in pixels. */
@@ -73,8 +87,8 @@ export interface StickerImage {
 }
 
 export interface PlacedSticker {
-  /** index in stickerSlots(layout) */
-  slot: number;
+  /** the place, as slotKey() names it; a place this layout does not have is skipped */
+  slot: string;
   image: StickerImage;
 }
 
@@ -83,9 +97,9 @@ export function stickersLayer(placed: PlacedSticker[]): Layer {
   return {
     id: 'stickers',
     render(ctx, l) {
-      const slots = stickerSlots(l);
+      const slots = new Map(freeSlots(l).map((s) => [slotKey(s), s]));
       for (const p of placed) {
-        const s = slots[p.slot];
+        const s = slots.get(p.slot);
         if (!s || !p.image.width || !p.image.height) continue;
         const r = slotPx(l, s);
         // a little room inside the slot, so the white border never touches the major lines

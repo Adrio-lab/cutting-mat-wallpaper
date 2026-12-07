@@ -4,7 +4,7 @@
   import { app } from '../wizard.svelte';
   import Icon from '../Icon.svelte';
   import { buildRequest, renderer } from '../renderer';
-  import { slotCount, stickers } from '../sticker-state.svelte';
+  import { placesOf, stickers } from '../sticker-state.svelte';
 
   let { onready }: { onready: (ready: boolean) => void } = $props();
 
@@ -21,7 +21,7 @@
     onready(false);
     const started = performance.now();
     const settings = $state.snapshot(app.settings);
-    buildRequest(settings, app.userLogo, stickers.onMat(slotCount(settings)))
+    buildRequest(settings, app.userLogo, stickers.onMat(placesOf(settings).all))
       .then((req) => renderer.png(req).then((blob) => ({ req, blob })))
       .then(({ req, blob }) => {
         file = new File([blob], `cutting-mat-${req.width}x${req.height}.png`, { type: 'image/png' });

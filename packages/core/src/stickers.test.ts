@@ -3,7 +3,7 @@ import { DEVICES } from './devices';
 import type { CellRect } from './layout';
 import { solveLayout } from './layout';
 import { DEFAULT_SETTINGS, resolveSettings } from './settings';
-import { SLOT_CELLS, slotPx, stickerSlots, stickersLayer } from './stickers';
+import { freeSlots, SLOT_CELLS, slotKey, slotPx, stickerSlots, stickersLayer } from './stickers';
 import { DEFAULT_THEME } from './theme';
 
 const overlaps = (a: CellRect, b: CellRect) =>
@@ -41,6 +41,23 @@ describe('sticker slots', () => {
     }
   });
 
+  it.each(layouts.map((x) => [x.name, x.l] as const))('%s: every free place, room for 9 stickers', (_, l) => {
+    const all = freeSlots(l);
+    expect(all.length).toBeGreaterThanOrEqual(9);
+    for (const [i, s] of all.entries()) {
+      expect([s.w, s.h]).toEqual([SLOT_CELLS, SLOT_CELLS]);
+      expect(s.col + s.w).toBeLessThanOrEqual(l.cols);
+      expect(s.row + s.h).toBeLessThanOrEqual(l.rows);
+      expect((s.col - l.majorCol) % 5).toBe(0);
+      expect(s.row % 5).toBe(0);
+      for (const b of [l.boxes.title, l.boxes.caption, l.boxes.label]) expect(overlaps(s, b)).toBe(false);
+      for (const t of all.slice(i + 1)) expect(overlaps(s, t)).toBe(false);
+    }
+    // the suggested places are among them
+    const keys = new Set(all.map(slotKey));
+    for (const s of stickerSlots(l)) expect(keys.has(slotKey(s))).toBe(true);
+  });
+
   it('keeps the approved 2K mat as it is and gives it six slots', () => {
     const l = solveLayout(2560, 1440);
     expect(stickerSlots(l).map((s) => [s.col, s.row])).toEqual([[12, 20], [27, 20], [42, 20], [37, 10], [7, 0], [27, 0]]);
@@ -50,7 +67,7 @@ describe('sticker slots', () => {
 describe('stickers layer', () => {
   it('draws each sticker inside its slot, even tilted', () => {
     const l = solveLayout(2560, 1440);
-    const slots = stickerSlots(l);
+    const slots = freeSlots(l);
     const calls: { x: number; y: number; deg: number; w: number; h: number }[] = [];
     let x = 0;
     let y = 0;
@@ -62,7 +79,7 @@ describe('stickers layer', () => {
       drawImage(_: unknown, _dx: number, _dy: number, w: number, h: number) { calls.push({ x, y, deg, w, h }); },
     } as unknown as CanvasRenderingContext2D;
     const image = { source: {} as CanvasImageSource, width: 800, height: 600 };
-    stickersLayer(slots.map((_, slot) => ({ slot, image }))).render(ctx, l, DEFAULT_THEME, []);
+    stickersLayer(slots.map((s) => ({ slot: slotKey(s), image }))).render(ctx, l, DEFAULT_THEME, []);
     expect(calls.length).toBe(slots.length);
     calls.forEach((c, i) => {
       const r = slotPx(l, slots[i]);
@@ -82,7 +99,7 @@ describe('stickers layer', () => {
     const l = solveLayout(1179, 2556, resolveSettings({ ...DEFAULT_SETTINGS, device: 'iphone', format: 'iphone-16' }).screen.reserve);
     let drawn = 0;
     const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, drawImage() { drawn++; } } as unknown as CanvasRenderingContext2D;
-    stickersLayer([{ slot: 5, image: { source: {} as CanvasImageSource, width: 10, height: 10 } }]).render(ctx, l, DEFAULT_THEME, []);
+    stickersLayer([{ slot: '999,999', image: { source: {} as CanvasImageSource, width: 10, height: 10 } }]).render(ctx, l, DEFAULT_THEME, []);
     expect(drawn).toBe(0);
   });
 });

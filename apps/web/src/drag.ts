@@ -9,7 +9,7 @@ const THRESHOLD = 6;
 /** how far from a slot (px) a drop still lands in it */
 const REACH = 28;
 
-export function startDrag(e: PointerEvent, id: string, src: string, from: number | null, onClick: () => void) {
+export function startDrag(e: PointerEvent, id: string, src: string, from: string | null, onClick: () => void) {
   if (e.button !== 0) return;
   const el = e.currentTarget as HTMLElement;
   const box = el.getBoundingClientRect();
@@ -18,18 +18,18 @@ export function startDrag(e: PointerEvent, id: string, src: string, from: number
   let ghost: HTMLImageElement | null = null;
   el.setPointerCapture?.(e.pointerId);
 
-  const targetAt = (x: number, y: number): number | 'tray' | null => {
+  const targetAt = (x: number, y: number): string | null => {
     const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-slot], [data-tray]');
-    if (hit) return hit.dataset.slot !== undefined ? Number(hit.dataset.slot) : 'tray';
+    if (hit) return hit.dataset.slot ?? 'tray';
     // on a phone the slots are small: the nearest one within a fingertip still counts
-    let best: number | null = null;
+    let best: string | null = null;
     let bestD = REACH;
     for (const el of document.querySelectorAll<HTMLElement>('[data-slot]')) {
       const r = el.getBoundingClientRect();
       const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
       if (d < bestD) {
         bestD = d;
-        best = Number(el.dataset.slot);
+        best = el.dataset.slot!;
       }
     }
     return best;
@@ -62,9 +62,10 @@ export function startDrag(e: PointerEvent, id: string, src: string, from: number
     const over = ev.type === 'pointerup' ? targetAt(ev.clientX, ev.clientY) : null;
     const g = ghost;
     let to: DOMRect | null = null;
-    if (typeof over === 'number') {
+    const onSlot = over !== null && over !== 'tray';
+    if (onSlot) {
       to = document.querySelector(`[data-slot="${over}"]`)?.getBoundingClientRect() ?? null;
-      stickers.place(id, over);
+      stickers.place(id, over!);
     } else if (from !== null) {
       stickers.remove(id); // dragged off the mat: back among the others
       to = document.querySelector(`[data-tray-item="${id}"]`)?.getBoundingClientRect() ?? null;
@@ -75,7 +76,7 @@ export function startDrag(e: PointerEvent, id: string, src: string, from: number
     stickers.over = null;
     // the copy lands where the sticker now is, then disappears
     if (to) {
-      const k = typeof over === 'number' ? 0.86 : 1;
+      const k = onSlot ? 0.86 : 1;
       const w = to.width * k;
       const h = to.height * k;
       g.style.transition = 'transform 0.28s cubic-bezier(0.3, 1.3, 0.5, 1), width 0.28s, height 0.28s, opacity 0.2s 0.2s';

@@ -2,26 +2,23 @@
   /** The mat, always visible at the top. Rendered at full size (in a worker when possible), shown scaled. */
   import { app } from './wizard.svelte';
   import { buildRequest, renderer } from './renderer';
-  import { resolveSettings, slotPx, solveLayout, stickerSlots } from '@cmw/core';
-  import { stickers } from './sticker-state.svelte';
+  import { freeSlots, slotKey, slotPx } from '@cmw/core';
+  import { layoutOf, stickers } from './sticker-state.svelte';
   import { startDrag } from './drag';
 
   /** slots: the stickers step, where the places for stickers are shown and can be dropped on */
   let { celebrate = false, slots = false }: { celebrate?: boolean; slots?: boolean } = $props();
 
-  /** the sticker places, in % of the mat */
+  /** every place a sticker can snap to, in % of the mat */
   const places = $derived.by(() => {
-    const { width, height, reserve } = resolveSettings(app.settings).screen;
-    try {
-      const l = solveLayout(width, height, reserve);
-      return stickerSlots(l).map((s) => {
-        const r = slotPx(l, s);
-        return { x: (r.x / width) * 100, y: (r.y / height) * 100, w: (r.w / width) * 100, h: (r.h / height) * 100, tilt: s.tilt };
-      });
-    } catch {
-      return [];
-    }
+    const l = layoutOf(app.settings);
+    if (!l) return [];
+    return freeSlots(l).map((s) => {
+      const r = slotPx(l, s);
+      return { key: slotKey(s), x: (r.x / l.width) * 100, y: (r.y / l.height) * 100, w: (r.w / l.width) * 100, h: (r.h / l.height) * 100 };
+    });
   });
+  const keys = $derived(new Set(places.map((p) => p.key)));
 
   $effect(() => {
     if (stickers.landed === null) return;
@@ -36,7 +33,7 @@
   $effect(() => {
     const settings = $state.snapshot(app.settings);
     const logo = app.userLogo;
-    const onMat = stickers.onMat(places.length);
+    const onMat = stickers.onMat(keys);
     buildRequest(settings, logo, onMat)
       .then((req) => renderer.preview(req))
       .then((bitmap) => {
@@ -56,16 +53,16 @@
     <canvas bind:this={canvas} class:stale={error} aria-label="Anteprima del tappetino"></canvas>
     {#if celebrate}<span class="sweep" aria-hidden="true"></span>{/if}
     {#if slots && stickers.list.length}
-      <div class="places" class:active={stickers.dragging !== null}>
-        {#each places as p, i}
-          {@const id = stickers.placed[i]}
+      <div class="places" class:active={stickers.dragging !== null} class:hint={stickers.hint}>
+        {#each places as p, i (p.key)}
+          {@const id = stickers.placed[p.key]}
           {@const sticker = id ? stickers.list.find((s) => s.id === id) : undefined}
-          <div class="place" data-slot={i} class:full={!!sticker} class:over={stickers.over === i}
-            class:landed={stickers.landed === i} class:lifted={stickers.dragging?.from === i}
-            style:left="{p.x}%" style:top="{p.y}%" style:width="{p.w}%" style:height="{p.h}%" style:--i={i}>
+          <div class="place" data-slot={p.key} class:full={!!sticker} class:over={stickers.over === p.key}
+            class:landed={stickers.landed === p.key} class:lifted={stickers.dragging?.from === p.key}
+            style:left="{p.x}%" style:top="{p.y}%" style:width="{p.w}%" style:height="{p.h}%" style:--i={i % 12}>
             {#if sticker}
               <button class="grab" aria-label="Sposta o stacca questo adesivo"
-                onpointerdown={(e) => startDrag(e, sticker.id, stickers.url(sticker), i, () => {})}></button>
+                onpointerdown={(e) => startDrag(e, sticker.id, stickers.url(sticker), p.key, () => {})}></button>
             {/if}
           </div>
         {/each}
@@ -88,24 +85,23 @@
 
   /* sticker places: dashed squares on the mat; while dragging they light up, the one under the finger grows */
   .places { position: absolute; inset: 0; }
+  /* empty places show only while dragging (and for a moment when the stickers arrive) */
   .place {
     position: absolute; box-sizing: border-box; border-radius: 12%;
-    outline: 2px dashed rgba(255, 255, 255, 0.85); outline-offset: -4%;
-    box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.06);
-    transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.2s, outline-color 0.2s;
-    animation: hint 1.4s calc(var(--i) * 90ms) ease-in-out 2 both;
+    outline: 2px dashed rgba(255, 255, 255, 0); outline-offset: -4%;
+    transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.2s, outline-color 0.25s;
   }
-  .place.full { outline-color: transparent; box-shadow: none; animation: none; }
-  .active .place:not(.full), .active .place.lifted { outline-color: #fff; box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.22); animation: breathe 0.9s ease-in-out infinite; }
-  .active .place.full:not(.lifted) { outline: 2px solid rgba(255, 255, 255, 0.7); }
-  .place.over { transform: scale(1.12); box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.4) !important; animation: none !important; }
+  .hint .place:not(.full) { outline-color: rgba(255, 255, 255, 0.85); animation: hint 1.2s calc(var(--i) * 50ms) ease-in-out 2 both; }
+  .active .place:not(.full), .active .place.lifted {
+    outline-color: rgba(255, 255, 255, 0.9); box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.16);
+  }
+  .place.over { transform: scale(1.12); outline-style: solid; outline-color: #fff !important; box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.4) !important; }
   .place.landed { animation: stick 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
   .grab { position: absolute; inset: 0; width: 100%; height: 100%; background: none; padding: 0; border-radius: inherit; cursor: grab; touch-action: none; }
   .grab:active { cursor: grabbing; }
-  @keyframes hint { 50% { transform: scale(1.08); box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.3); } }
-  @keyframes breathe { 50% { transform: scale(1.05); } }
+  @keyframes hint { 50% { transform: scale(1.06); box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.25); } }
   @keyframes stick { 0% { transform: scale(1.25); } 60% { transform: scale(0.94); } 100% { transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .place, .place.landed, .active .place:not(.full) { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hint .place:not(.full), .place.landed { animation: none; } }
 
   /* final screen: the mat lands, then a light line scans it once */
   .celebrate { animation: land 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
