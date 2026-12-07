@@ -29,5 +29,6 @@ npm run test:visual  # test visivi sui PNG scaricati
 - `apps/api`: Cloudflare Worker per generare gli adesivi
 
 Vuoi contribuire? Leggi [CONTRIBUTING.md](CONTRIBUTING.md).
+Per esportare il progetto o costruire un’app sorella con lo stesso design: [MANUALE.md](MANUALE.md).
 
 Licenza MIT.
