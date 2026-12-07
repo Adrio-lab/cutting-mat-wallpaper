@@ -98,7 +98,13 @@ class StickerState {
     this.persist();
   }
 
-  async load() {
+  private loading: Promise<void> | null = null;
+  /** Reads what this browser kept. Called once; later calls wait for the same reading. */
+  load(): Promise<void> {
+    return (this.loading ??= this.read());
+  }
+
+  private async read() {
     const [list, placed] = await Promise.all([
       loadStickers(),
       run<Record<string, string> | undefined>('readonly', (s) => s.get(PLACED_KEY)).catch(() => undefined),

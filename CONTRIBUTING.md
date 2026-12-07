@@ -54,6 +54,8 @@ Il tappetino è disegnato con cura al pixel. Una pull request che le rompe non p
 - le linee dritte sono `fillRect` su coordinate **intere**, mai `stroke` o mezzi pixel;
 - si disegna **direttamente** alla risoluzione richiesta, mai ridimensionando un'immagine;
 - righe sottili da 1 px, linee maggiori da 4 px, cornice da 6 px. I test visivi lo controllano;
+- gli adesivi stanno solo nei loro posti: un test visivo confronta il PNG con e senza adesivi e il resto
+  del tappetino deve restare identico pixel per pixel;
 - i tre formati 16:9 con il profilo Windows (1920×1080, 2560×1440, 3840×2160) sono approvati: non devono cambiare.
 
 ## Privacy e costi

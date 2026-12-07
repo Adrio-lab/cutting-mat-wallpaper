@@ -21,7 +21,10 @@
     onready(false);
     const started = performance.now();
     const settings = $state.snapshot(app.settings);
-    buildRequest(settings, app.userLogo, stickers.onMat(placesOf(settings).all))
+    // a share link opens straight here: the stickers kept in this browser may still be loading
+    stickers
+      .load()
+      .then(() => buildRequest(settings, app.userLogo, stickers.onMat(placesOf(settings).all)))
       .then((req) => renderer.png(req).then((blob) => ({ req, blob })))
       .then(({ req, blob }) => {
         file = new File([blob], `cutting-mat-${req.width}x${req.height}.png`, { type: 'image/png' });
