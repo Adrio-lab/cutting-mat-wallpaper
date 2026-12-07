@@ -21,6 +21,8 @@ export interface RenderJob {
   content: Omit<Content, 'logoImage'>;
   /** the user's logo, already rasterised at its final size on the main thread */
   logo?: { bitmap: ImageBitmap; aspect: number };
+  /** the stickers on their slots, as PNG files */
+  stickers?: { slot: number; png: Blob; width: number; height: number }[];
 }
 
 export type RenderReply =
@@ -65,14 +67,18 @@ scope.onmessage = async (e: MessageEvent<RenderJob>) => {
   try {
     const canvas = new OffscreenCanvas(job.width, job.height);
     const logoImage = job.logo ? { source: job.logo.bitmap, aspect: job.logo.aspect } : undefined;
+    const stickers = await Promise.all(
+      (job.stickers ?? []).map(async (s) => ({ slot: s.slot, image: { source: await createImageBitmap(s.png), width: s.width, height: s.height } })),
+    );
     renderMat(canvas, {
       width: job.width,
       height: job.height,
       reserve: job.reserve,
       theme: job.theme,
-      layers: createLayers({ ...job.content, logoImage }),
+      layers: createLayers({ ...job.content, logoImage, stickers }),
     });
     job.logo?.bitmap.close();
+    for (const s of stickers) (s.image.source as ImageBitmap).close();
     if (job.mode === 'png') {
       const blob = await canvas.convertToBlob({ type: 'image/png' });
       scope.postMessage({ id: job.id, ok: true, blob } satisfies RenderReply);

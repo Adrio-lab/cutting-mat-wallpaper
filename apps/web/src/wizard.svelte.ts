@@ -13,7 +13,7 @@ import {
 
 const STORE = 'cmw-settings';
 
-export const STEPS = ['device', 'screen', 'logo', 'color', 'done'] as const;
+export const STEPS = ['device', 'screen', 'logo', 'color', 'stickers', 'done'] as const;
 export type Step = (typeof STEPS)[number];
 
 function readSaved(): { settings: Settings; shared: boolean } {
@@ -35,9 +35,9 @@ const start = readSaved();
 
 export const app = $state({
   settings: start.settings,
-  /** 0..4; a share link opens on the last step, to show the result first */
+  /** 0..5; a share link opens on the last step, to show the result first */
   step: start.shared ? STEPS.length - 1 : 0,
-  /** the landing screen, before the five steps (skipped when a share link is opened) */
+  /** the landing screen, before the six steps (skipped when a share link is opened) */
   intro: !start.shared,
   /** first step: "Mobile" picked, so iPhone and Android take the place of the four choices */
   phones: false,

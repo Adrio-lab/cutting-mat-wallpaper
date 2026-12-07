@@ -38,6 +38,7 @@ apps/api/        Cloudflare Worker: solo POST /api/stickers (generazione degli a
 - **Link di condivisione** (`share.ts`): le impostazioni diverse dal default, dopo `#s=`. Il logo non c'è mai.
 - **Adesivi** (`stickers.ts`): posti fissi di 5×5 caselle sulle linee maggiori, lontani dai riquadri
   (6 in orizzontale, 4 in verticale). Gli adesivi sono l'unica eccezione alla regola dei due colori.
+  Adesivi e posti occupati restano nel browser (IndexedDB), mai nelle impostazioni né nel link di condivisione.
 - **Server** (`apps/api`): il sito è fatto di file statici; il Worker risponde solo a `/api/stickers`.
   Aggiunge la chiave segreta, chiede a OpenAI un foglio di adesivi dalle immagini dell'utente e restituisce
   la risposta così com'è. Un Durable Object conta le generazioni del giorno (per visitatore, con l'indirizzo

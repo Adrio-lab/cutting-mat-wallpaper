@@ -2,7 +2,7 @@
  * Runs renders in a Web Worker when the browser can (OffscreenCanvas + fonts in workers),
  * otherwise on the main thread. Either way the result is drawn at the exact final size.
  */
-import { type Content, logoBox, maskSize, type Reserve, renderMat, solveLayout, type Theme, createLayers } from '@cmw/core';
+import { type Content, logoBox, type PlacedSticker, maskSize, type Reserve, renderMat, solveLayout, type Theme, createLayers } from '@cmw/core';
 import type { RenderJob, RenderReply } from './render.worker';
 import { type LogoImage, resolveSettings, type Settings } from '@cmw/core';
 
@@ -12,6 +12,22 @@ export interface RenderRequest {
   reserve: Reserve;
   theme: Theme;
   content: Content;
+  /** the visitor's stickers on their slots (PNG files, decoded where the drawing happens) */
+  stickers?: StickerOnMat[];
+}
+
+export interface StickerOnMat {
+  slot: number;
+  png: Blob;
+  width: number;
+  height: number;
+}
+
+/** Decodes the stickers into images the canvas can draw. */
+export async function decodeStickers(list: StickerOnMat[] = []): Promise<PlacedSticker[]> {
+  return Promise.all(
+    list.map(async (s) => ({ slot: s.slot, image: { source: await createImageBitmap(s.png), width: s.width, height: s.height } })),
+  );
 }
 
 type Waiter = { resolve: (v: ImageBitmap | Blob) => void; reject: (e: Error) => void };
@@ -104,7 +120,7 @@ export class Renderer {
     if (await this.ready) {
       const id = this.nextId++;
       const { logoImage, ...content } = req.content;
-      const job: RenderJob = { id, mode, width: req.width, height: req.height, reserve: req.reserve, theme: req.theme, content };
+      const job: RenderJob = { id, mode, width: req.width, height: req.height, reserve: req.reserve, theme: req.theme, content, stickers: req.stickers };
       if (logoImage) {
         // the worker cannot decode SVG: rasterise the logo here, at exactly the size it will be drawn
         const l = solveLayout(req.width, req.height, req.reserve);
@@ -128,7 +144,8 @@ export class Renderer {
 
   private async renderHere(req: RenderRequest, mode: 'preview' | 'png'): Promise<ImageBitmap | Blob> {
     const canvas = document.createElement('canvas');
-    renderMat(canvas, { width: req.width, height: req.height, reserve: req.reserve, theme: req.theme, layers: createLayers(req.content) });
+    const stickers = await decodeStickers(req.stickers);
+    renderMat(canvas, { width: req.width, height: req.height, reserve: req.reserve, theme: req.theme, layers: createLayers({ ...req.content, stickers }) });
     if (mode === 'preview') return createImageBitmap(canvas);
     return new Promise((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed'))), 'image/png'),
@@ -137,7 +154,7 @@ export class Renderer {
 }
 
 /** Everything a render needs. The fonts are loaded first: the main-thread fallback draws with them. */
-export async function buildRequest(settings: Settings, userLogo: LogoImage | null): Promise<RenderRequest> {
+export async function buildRequest(settings: Settings, userLogo: LogoImage | null, stickers: StickerOnMat[] = []): Promise<RenderRequest> {
   const r = resolveSettings(settings);
   const logoImage = settings.logo === 'custom' && userLogo ? userLogo : undefined;
   const text = [...r.content.title, ...r.content.caption, ...r.content.label].join(' ');
@@ -147,7 +164,7 @@ export async function buildRequest(settings: Settings, userLogo: LogoImage | nul
     document.fonts.load('500 14px Inter', '0123456789 cm in'),
   ]);
   const { width, height, reserve } = r.screen;
-  return { width, height, reserve, theme: r.theme, content: { ...r.content, logoImage } };
+  return { width, height, reserve, theme: r.theme, content: { ...r.content, logoImage }, stickers };
 }
 
 export const renderer = new Renderer();

@@ -42,6 +42,8 @@
   {:else if name === 'link'}
     <path d="M21 27a7 7 0 0 0 10 0l6-6a7 7 0 0 0-10-10l-2 2" />
     <path d="M27 21a7 7 0 0 0-10 0l-6 6a7 7 0 0 0 10 10l2-2" />
+  {:else if name === 'close'}
+    <path d="M14 14l20 20M34 14L14 34" />
   {:else if name === 'none'}
     <circle cx="24" cy="24" r="14" />
     <path d="M14 34l20-20" />

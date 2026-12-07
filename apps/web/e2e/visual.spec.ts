@@ -131,8 +131,14 @@ test('the wizard walks from device to download', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Il colore' })).toBeVisible();
   await page.getByRole('button', { name: 'Colore #1D7A55' }).click();
   await page.getByRole('button', { name: 'Continua' }).click();
+  // the stickers can be skipped
+  await expect(page.getByRole('heading', { name: 'Vuoi aggiungere adesivi?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Crea gli adesivi' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Salta' }).click();
   await expect(page.getByRole('button', { name: /Scarica PNG/ })).toBeVisible();
   // back goes one step back
+  await page.getByRole('button', { name: 'Indietro' }).click();
+  await expect(page.getByRole('heading', { name: 'Vuoi aggiungere adesivi?' })).toBeVisible();
   await page.getByRole('button', { name: 'Indietro' }).click();
   await expect(page.getByRole('heading', { name: 'Il colore' })).toBeVisible();
   // and from the first step, back to the landing screen

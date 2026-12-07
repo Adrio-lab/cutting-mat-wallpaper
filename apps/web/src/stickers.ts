@@ -82,13 +82,11 @@ export async function cutStickers(sheet: Blob): Promise<Sticker[]> {
   );
 }
 
-/** The whole path: images → server → sheet → stickers, saved in this browser. */
+/** The whole path: images → server → sheet → stickers (saving them is up to the caller). */
 export async function makeStickers(files: File[], turnstileToken = '', signal?: AbortSignal): Promise<Sticker[]> {
   const images = await Promise.all(files.slice(0, MAX_IMAGES).map(prepareImage));
   const sheet = await requestSheet(images, turnstileToken, signal);
-  const stickers = await cutStickers(sheet);
-  await saveStickers(stickers);
-  return stickers;
+  return cutStickers(sheet);
 }
 
 // ---- kept in this browser (IndexedDB), next to the logo

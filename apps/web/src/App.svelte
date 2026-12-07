@@ -12,6 +12,8 @@
   import Intro from './steps/Intro.svelte';
   import Logo from './steps/Logo.svelte';
   import Screen from './steps/Screen.svelte';
+  import Stickers from './steps/Stickers.svelte';
+  import { stickers } from './sticker-state.svelte';
 
   /** back: from iPhone/Android to the four choices, from the first step to the landing screen, else one step */
   function back() {
@@ -29,6 +31,7 @@
   });
 
   onMount(() => {
+    stickers.load();
     loadLogo().then(async (saved) => {
       if (!saved) return;
       try {
@@ -60,13 +63,13 @@
   <button class="back" onclick={back} aria-label="Indietro">
     <Icon name="back" size={22} />
   </button>
-  <div class="progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={app.step + 1}>
+  <div class="progress" style:--n={STEPS.length} role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={app.step + 1}>
     {#each STEPS as _, i}<span class:done={i <= app.step}></span>{/each}
   </div>
   <span class="spacer"></span>
 </header>
 
-<Preview celebrate={app.step === STEPS.length - 1 && ready} />
+<Preview celebrate={app.step === STEPS.length - 1 && ready} slots={app.step === 4} />
 
 <main>
   {#key app.step}
@@ -75,6 +78,7 @@
       {:else if app.step === 1}<Screen />
       {:else if app.step === 2}<Logo />
       {:else if app.step === 3}<Color />
+      {:else if app.step === 4}<Stickers />
       {:else}<Done onready={(r) => (ready = r)} />{/if}
     </div>
   {/key}
@@ -88,7 +92,7 @@
     display: grid; place-items: center; padding: 0; transition: opacity 0.2s, transform 0.2s;
   }
   .back:hover { transform: translateX(-2px); }
-  .progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .progress { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 6px; }
   .progress span { height: 4px; border-radius: 50px; background: var(--hairline); position: relative; overflow: hidden; }
   .progress span::after {
     content: ''; position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left;
